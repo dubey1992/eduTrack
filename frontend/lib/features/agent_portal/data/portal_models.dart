@@ -1,3 +1,4 @@
+import '../../../core/network/paginated_response.dart';
 import '../../agents/data/commission.dart';
 
 /// What an agent narrows their portal by (docs/agents.md, AG3).
@@ -257,4 +258,44 @@ class SummaryRow {
     ];
     return '${months[int.parse(parts[1]) - 1]} ${parts[0]}';
   }
+}
+
+/// Something the agent was told (docs/agents.md, AG6).
+class AgentNotice {
+  const AgentNotice({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.read,
+    required this.createdAt,
+    this.link,
+  });
+
+  factory AgentNotice.fromJson(Map<String, dynamic> json) => AgentNotice(
+    id: json['id'] as int,
+    title: json['title'] as String,
+    body: json['body'] as String,
+    link: json['link'] as String?,
+    read: json['read'] as bool,
+    createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+  );
+
+  final int id;
+  final String title;
+  final String body;
+
+  /// The portal page it is about, e.g. "/agent/payouts".
+  final String? link;
+  final bool read;
+  final DateTime createdAt;
+}
+
+class NoticesPage {
+  const NoticesPage({required this.page, required this.unread});
+
+  factory NoticesPage.fromJson(Map<String, dynamic> json) =>
+      NoticesPage(page: PaginatedResponse.fromJson(json, AgentNotice.fromJson), unread: json['unread'] as int? ?? 0);
+
+  final PaginatedResponse<AgentNotice> page;
+  final int unread;
 }

@@ -5,6 +5,7 @@ import 'package:edutrack_app/features/agent_portal/data/portal_models.dart';
 import 'package:edutrack_app/features/agent_portal/data/portal_repository.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/portal_screens.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/report_list.dart';
+import 'package:edutrack_app/features/agent_portal/presentation/portal_notices_screen.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/portal_payouts_screen.dart';
 import 'package:edutrack_app/features/agents/data/commission.dart';
 import 'package:edutrack_app/features/agents/data/payout.dart';
@@ -91,6 +92,23 @@ class FakePortalRepository implements PortalRepository {
   List<PayoutRequest> payoutsValue = [];
   ({String currency, String amount, String? remarks})? lastAsked;
   int? lastCancelled;
+  List<AgentNotice> noticesValue = [];
+  bool markedRead = false;
+
+  @override
+  Future<NoticesPage> notices({int page = 1, int perPage = 20}) async => NoticesPage(
+    page: PaginatedResponse(
+      items: noticesValue,
+      currentPage: 1,
+      lastPage: 1,
+      total: noticesValue.length,
+      perPage: perPage,
+    ),
+    unread: markedRead ? 0 : noticesValue.where((n) => !n.read).length,
+  );
+
+  @override
+  Future<void> markNoticesRead() async => markedRead = true;
   Failure? failRequestWith;
 
   @override
@@ -438,6 +456,50 @@ void main() {
 
       expect(repository.lastCancelled, 1);
       expect(find.text('PR-000001 cancelled.'), findsOneWidget);
+    });
+  });
+
+  group('notices', () {
+    AgentNotice notice({int id = 1, bool read = false}) => AgentNotice(
+      id: id,
+      title: id == 1 ? 'Payout PR-000001 paid' : 'West Academy is now yours',
+      body: 'INR 3,000.00 was paid on 11/30/2026, reference UTR-88121.',
+      link: '/agent/payouts',
+      read: read,
+      createdAt: DateTime(2026, 11, 30, 10),
+    );
+
+    testWidgets('the dashboard says when something is new', (tester) async {
+      repository.noticesValue = [notice(), notice(id: 2, read: true)];
+      await pump(tester, const PortalDashboardScreen());
+
+      expect(find.text('1 new notice'), findsOneWidget);
+    });
+
+    testWidgets('nothing new, no banner', (tester) async {
+      repository.noticesValue = [notice(read: true)];
+      await pump(tester, const PortalDashboardScreen());
+
+      expect(find.byKey(const Key('portal-unread-notices')), findsNothing);
+    });
+
+    testWidgets('the notices, newest first, and all marked read', (tester) async {
+      repository.noticesValue = [notice(), notice(id: 2, read: true)];
+      await pump(tester, const PortalNoticesScreen());
+
+      expect(find.text('1 new'), findsOneWidget);
+      expect(find.text('Payout PR-000001 paid'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('portal-notices-read')));
+      await tester.pumpAndSettle();
+
+      expect(repository.markedRead, isTrue);
+      expect(find.text('Nothing new.'), findsOneWidget);
+    });
+
+    testWidgets('none yet says what will appear', (tester) async {
+      await pump(tester, const PortalNoticesScreen());
+
+      expect(find.textContaining('No notices yet'), findsOneWidget);
     });
   });
 

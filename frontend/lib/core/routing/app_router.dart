@@ -28,6 +28,7 @@ import '../../features/demo_requests/presentation/demo_request_screen.dart';
 import '../../features/early_access/presentation/early_access_screen.dart';
 import '../../features/offline_fees/presentation/offline_fee_counter_view.dart';
 import '../../features/offline_fees/presentation/offline_payments_screen.dart';
+import '../../features/agent_portal/presentation/portal_notices_screen.dart';
 import '../../features/agent_portal/presentation/portal_payouts_screen.dart';
 import '../../features/agent_portal/presentation/portal_screens.dart';
 import '../../features/agents/presentation/payout_requests_screen.dart';
@@ -148,6 +149,7 @@ const agentPaths = {
   '/agent/summary',
   '/agent/payouts',
   '/agent/reports',
+  '/agent/notices',
   '/agent/details',
   '/profile',
   '/change-password',
@@ -254,6 +256,7 @@ const appRoutePaths = {
   '/agent/commission',
   '/agent/summary',
   '/agent/reports',
+  '/agent/notices',
   '/agent/details',
   '/offline-payments',
   '/my-payslips',
@@ -478,6 +481,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   PortalReportsScreen(owner: ref.watch(myAgentProvider).value?.code ?? 'agent'),
             ),
           ),
+          GoRoute(path: '/agent/notices', builder: (context, state) => const PortalNoticesScreen()),
           GoRoute(path: '/agent/details', builder: (context, state) => const AgentHomeScreen()),
           GoRoute(
             path: '/student-fees',

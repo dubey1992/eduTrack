@@ -198,11 +198,15 @@ class AgentService:
 
             ended = 0 if status == AgentStatus.ACTIVE else tokens.revoke_all(user)
 
-            audit.record(
+            entry = audit.record(
                 action="agent.status_changed", module=MODULE, entity_type="agent", entity_id=agent.id,
                 school_id=None, old={"status": before},
                 new={"status": status, "reason": reason, "sessions_ended": ended},
             )
+
+            from . import notices
+
+            notices.account_changed(agent, status, entry.id)
 
         return cls.query().get(pk=agent.pk)
 

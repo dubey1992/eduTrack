@@ -136,6 +136,11 @@ class AssignmentService:
                 },
             )
 
+            # Told once the period is committed with it (docs/agents.md, AG6).
+            from . import notices
+
+            notices.school_assigned(cls.history(school.id).get(pk=period.pk))
+
         return cls.history(school.id).get(pk=period.pk)
 
     @classmethod

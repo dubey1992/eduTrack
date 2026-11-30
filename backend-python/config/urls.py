@@ -371,6 +371,8 @@ urlpatterns = [
     path("api/v1/agents/<int:agent_id>/reports/<slug:kind>", agents.agent_report),
     path("api/v1/agent-commission-report", agents.all_agents_report),
     path("api/v1/agent/payouts", agents.my_payouts),
+    path("api/v1/agent/notices", agents.my_notices),
+    path("api/v1/agent/notices/read", agents.my_notices_read),
     path("api/v1/agent/payouts/<int:payout_id>", agents.my_payout),
     path("api/v1/agent/payouts/<int:payout_id>/cancel", agents.my_payout_cancel),
     path("api/v1/agent-payouts", agents.payouts),

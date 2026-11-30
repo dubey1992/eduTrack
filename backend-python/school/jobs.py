@@ -19,6 +19,8 @@ from . import dates, mailer, notifications, platform_messaging, progress_reports
 # finds handlers by importing this module, so one that lives elsewhere has
 # to be reached from here or the queue grows rows nothing can run.
 from . import route_paths  # noqa: F401
+# Registers the agent notices' email job (docs/agents.md, AG6).
+from .agents import notices as agent_notices  # noqa: F401
 from .enums import MessageChannel, MessageStatus, SchoolCategory, UserRole, UserStatus
 from .gateways import Result, Template
 from .clock import DATE_TIME, SchoolClock

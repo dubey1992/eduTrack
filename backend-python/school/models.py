@@ -718,6 +718,28 @@ class AgentPayoutRequest(models.Model):
         db_table = 'agent_payout_requests'
 
 
+class AgentNotice(models.Model):
+    """What an agent - or the Super Admin - is told, once per event
+    (docs/agents.md, AG6). Written only by school/agents/notices.py."""
+
+    id = models.BigAutoField(primary_key=True)
+    agent = models.ForeignKey('Agent', models.DO_NOTHING, blank=True, null=True, related_name='notices')
+    recipient = models.CharField(max_length=20, default='agent')
+    event = models.CharField(max_length=40)
+    event_key = models.CharField(unique=True, max_length=120)
+    title = models.CharField(max_length=200)
+    body = models.CharField(max_length=1000)
+    link = models.CharField(max_length=200, blank=True, null=True)
+    read_at = UtcDateTimeField(blank=True, null=True)
+    emailed_at = UtcDateTimeField(blank=True, null=True)
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'agent_notices'
+
+
 class AgentSettings(models.Model):
     """The platform's commission rules - one row (docs/agents.md)."""
 

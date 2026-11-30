@@ -12,6 +12,7 @@ import '../../agents/data/commission.dart';
 import '../application/portal_providers.dart';
 import '../data/portal_models.dart';
 import '../data/portal_repository.dart';
+import 'portal_notices_screen.dart';
 import 'portal_widgets.dart';
 import 'report_list.dart';
 
@@ -35,6 +36,7 @@ class _PortalDashboardScreenState extends ConsumerState<PortalDashboardScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        const UnreadNoticesBanner(),
         PortalFilterBar(filters: _filters, onChanged: (filters) => setState(() => _filters = filters)),
         const SizedBox(height: 16),
         AsyncValueView<PortalDashboard>(

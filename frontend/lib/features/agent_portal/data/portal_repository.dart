@@ -97,6 +97,16 @@ class PortalRepository {
     });
   }
 
+  /// The agent's notices, newest first, with how many are unread.
+  Future<NoticesPage> notices({int page = 1, int perPage = 20}) {
+    return _call(() async {
+      final response = await _dio.get('/agent/notices', queryParameters: {'page': page, 'per_page': perPage});
+      return NoticesPage.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<void> markNoticesRead() => _call(() => _dio.post('/agent/notices/read'));
+
   /// [period] is 'month' or 'year'.
   Future<List<SummaryRow>> summary(String period, PortalFilters filters) {
     return _call(() async {

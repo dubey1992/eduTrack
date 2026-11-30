@@ -108,6 +108,10 @@ class PayoutService:
 
             cls._reserve(agent.id, currency, amount, payout, now)
 
+            from . import notices
+
+            notices.payout_received(cls.query().get(pk=payout.pk))
+
             audit.record(
                 action="agent_payout.requested", module=MODULE, entity_type="agent_payout_request",
                 entity_id=payout.id, school_id=None,
@@ -195,6 +199,10 @@ class PayoutService:
                          entity_id=payout.id, school_id=None, old={"status": PayoutStatus.REQUESTED.value},
                          new={"status": PayoutStatus.APPROVED.value})
 
+        from . import notices
+
+        notices.payout_decided(cls.query().get(pk=payout.pk))
+
         return cls.query().get(pk=payout.pk)
 
     @classmethod
@@ -212,6 +220,10 @@ class PayoutService:
             audit.record(action="agent_payout.rejected", module=MODULE, entity_type="agent_payout_request",
                          entity_id=payout.id, school_id=None, old={"status": PayoutStatus.REQUESTED.value},
                          new={"status": PayoutStatus.REJECTED.value, "reason": reason})
+
+        from . import notices
+
+        notices.payout_decided(cls.query().get(pk=payout.pk))
 
         return cls.query().get(pk=payout.pk)
 
@@ -240,6 +252,10 @@ class PayoutService:
                          new={"status": PayoutStatus.PAID.value, "payment_mode": payout.payment_mode,
                               "payment_reference": payout.payment_reference,
                               "paid_on": payout.paid_on.isoformat()})
+
+        from . import notices
+
+        notices.payout_decided(cls.query().get(pk=payout.pk))
 
         return cls.query().get(pk=payout.pk)
 

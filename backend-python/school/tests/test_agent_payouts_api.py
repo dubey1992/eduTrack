@@ -26,6 +26,7 @@ from school.enums import UserRole
 from school.models import (
     Agent,
     AgentCommission,
+    AgentNotice,
     AgentPayoutRequest,
     AgentSchoolAssignment,
     AgentSettings,
@@ -292,6 +293,8 @@ class TwoRequestsAtOnce(TransactionTestCase):
     def tearDown(self):
         # By hand: in a --parallel worker the flush after a TransactionTestCase
         # skips these unmanaged tables, and the rows would outlive the test.
+        AgentNotice.objects.filter(agent_id=self.agent.id).delete()
+        AgentNotice.objects.filter(agent__isnull=True).delete()
         AgentCommission.objects.filter(agent_id=self.agent.id).delete()
         AgentPayoutRequest.objects.filter(agent_id=self.agent.id).delete()
         AgentSchoolAssignment.objects.filter(agent_id=self.agent.id).delete()

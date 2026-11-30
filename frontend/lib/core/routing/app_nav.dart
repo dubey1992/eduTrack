@@ -864,6 +864,14 @@ class AppNav {
         pageSubtitle: 'Your commission reports and statement, as PDF or CSV',
       ),
       NavItem(
+        path: '/agent/notices',
+        label: 'Notices',
+        icon: Icons.notifications_none,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'Notices',
+        pageSubtitle: 'What School365AI has told you',
+      ),
+      NavItem(
         path: '/agent/details',
         label: 'My Details',
         icon: Icons.badge_outlined,

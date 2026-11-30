@@ -16,6 +16,7 @@ school/authentication.py):
 - GET/POST agent/payouts, GET agent/payouts/{id}, POST agent/payouts/{id}/cancel;
   GET agent-payouts, GET agent-payouts/{id}, POST agent-payouts/{id}/approve|reject|pay,
   GET agents/dashboard (AG5)
+- GET agent/notices, POST agent/notices/read (AG6)
 """
 
 from __future__ import annotations
@@ -516,3 +517,48 @@ def agents_dashboard(request) -> Response:
     super_admin_only(request)
 
     return Response(dashboard())
+
+
+# -- notices (AG6) -------------------------------------------------------------
+
+
+def notice_resource(notice) -> dict:
+    return {
+        "id": notice.id,
+        "event": notice.event,
+        "title": notice.title,
+        "body": notice.body,
+        "link": notice.link,
+        "read": notice.read_at is not None,
+        "created_at": notice.created_at.isoformat() if notice.created_at else None,
+    }
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_notices(request) -> Response:
+    """The agent's notices, newest first, with how many are unread."""
+    from ..models import AgentNotice
+
+    agent = signed_in_agent(request)
+    rows = AgentNotice.objects.filter(agent_id=agent.id).order_by("-created_at", "-id")
+    paginator = LaravelPagination()
+    page = paginator.paginate_queryset(rows, request)
+    response = paginator.get_paginated_response([notice_resource(notice) for notice in page])
+    response.data["unread"] = rows.filter(read_at__isnull=True).count()
+
+    return response
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def my_notices_read(request) -> Response:
+    """Marks every unread notice of the agent's read."""
+    from django.utils import timezone as tz
+
+    from ..models import AgentNotice
+
+    agent = signed_in_agent(request)
+    marked = AgentNotice.objects.filter(agent_id=agent.id, read_at__isnull=True).update(read_at=tz.now())
+
+    return Response({"marked": marked})

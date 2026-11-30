@@ -1,6 +1,6 @@
 # Agents and commission - plan (2026-11-30)
 
-**Status: approved 2026-11-30; AG1 to AG5 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+**Status: approved 2026-11-30; AG1 to AG6 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
 Management Module" and the decisions below (2026-11-30). Nothing is built yet.
 
 School365AI signs up schools through agents. The Super Admin creates agents and
@@ -274,6 +274,20 @@ keyed by event and record so a retry never sends twice.
   commission generated and available per currency, payout requests waiting, approved,
   paid.
 - Reports gain **Approved** and **Payout history**; the statement lists the requests.
+
+## As built - AG6
+
+- `agent_notices`: one row per event (`event_key` unique), shown in the portal and
+  emailed through the queue (job `agent_notice_email`, written in the same transaction as
+  what it reports; `emailed_at` stops a retried job sending twice).
+- The agent is told: a school given to them, commission becoming available (once a day
+  per currency, by `release_agent_commission`), a payout request received, approved,
+  rejected (with the reason) or paid (with the reference), and their account paused or
+  closed (emailed even though they can no longer sign in).
+- The Super Admin is emailed (every active Super Admin) about each new payout request,
+  and once a day about requests still waiting.
+- Portal: **Notices** page (newest first, mark all read) and a "new notices" banner on
+  the dashboard. API: `agent/notices`, `agent/notices/read`.
 
 ## Phases
 

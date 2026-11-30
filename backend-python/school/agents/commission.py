@@ -185,13 +185,36 @@ class CommissionService:
 
     @staticmethod
     def release_due(today: dt.date | None = None) -> int:
-        """Pending commission whose holding period is over becomes available.
-        Run daily (manage.py release_agent_commission). Returns how many lines."""
+        """Pending commission whose holding period is over becomes available,
+        and each agent is told how much, per currency, once a day. Run daily
+        (manage.py release_agent_commission). Returns how many lines."""
+        from django.db import transaction
+
+        from ..models import Agent
+        from . import notices
+
         today = today or platform_today()
 
-        return AgentCommission.objects.filter(
-            status=AgentCommissionStatus.PENDING, available_on__lte=today
-        ).update(status=AgentCommissionStatus.AVAILABLE, updated_at=timezone.now())
+        with transaction.atomic():
+            # Locked first, then added up: PostgreSQL takes no row locks on a
+            # grouped query.
+            ids = list(
+                AgentCommission.objects.select_for_update()
+                .filter(status=AgentCommissionStatus.PENDING, available_on__lte=today)
+                .values_list("id", flat=True)
+            )
+            due = AgentCommission.objects.filter(pk__in=ids)
+            amounts = list(
+                due.values("agent_id", "currency_code").annotate(total=Sum("amount")).order_by("agent_id")
+            )
+            released = due.update(status=AgentCommissionStatus.AVAILABLE, updated_at=timezone.now())
+            agents = Agent.objects.select_related("user").in_bulk([row["agent_id"] for row in amounts])
+
+            for row in amounts:
+                if (row["total"] or ZERO) > 0:
+                    notices.commission_available(agents[row["agent_id"]], row["currency_code"], row["total"], today)
+
+        return released
 
 
 def totals(rows) -> dict:
