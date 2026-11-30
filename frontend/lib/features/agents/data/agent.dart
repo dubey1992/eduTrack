@@ -33,6 +33,7 @@ class Agent {
     this.address,
     this.notes,
     this.createdBy,
+    this.schoolsCount = 0,
   });
 
   factory Agent.fromJson(Map<String, dynamic> json) => Agent(
@@ -49,6 +50,7 @@ class Agent {
     status: AgentStatus.fromApiValue(json['status'] as String),
     notes: json['notes'] as String?,
     createdBy: json['created_by'] as String?,
+    schoolsCount: json['schools_count'] as int? ?? 0,
   );
 
   final int id;
@@ -72,6 +74,9 @@ class Agent {
   /// The Super Admin's own notes; never sent to the agent.
   final String? notes;
   final String? createdBy;
+
+  /// Schools they have now, or will have from a later day.
+  final int schoolsCount;
 
   /// "10%", "12.5%".
   String get rateLabel {

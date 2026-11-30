@@ -7,6 +7,9 @@ import 'package:edutrack_app/core/storage/key_value_store.dart';
 import 'package:edutrack_app/core/theme/app_theme.dart';
 import 'package:edutrack_app/features/agents/data/agent.dart';
 import 'package:edutrack_app/features/agents/data/agents_repository.dart';
+import 'package:edutrack_app/features/agents/data/commission.dart';
+import 'package:edutrack_app/features/agents/presentation/agent_detail_screen.dart';
+import 'package:edutrack_app/features/agents/presentation/school_agent_card.dart';
 import 'package:edutrack_app/features/agents/presentation/agent_home_screen.dart';
 import 'package:edutrack_app/features/agents/presentation/agents_screen.dart';
 import 'package:edutrack_app/features/auth/data/auth_repository.dart';
@@ -95,7 +98,106 @@ class FakeAgentsRepository implements AgentsRepository {
 
   @override
   Future<Agent> me() async => agentFixture();
+
+  @override
+  Future<Agent> get(int id) async => agents.firstWhere((agent) => agent.id == id);
+
+  // -- AG2 ----------------------------------------------------------------
+
+  List<AgentAssignment> periods = [];
+  List<CommissionLine> lines = [];
+  List<CommissionTotals> totals = [];
+  ({int schoolId, int agentId, String? rate, String? startsOn, String? reason})? lastAssigned;
+  ({int schoolId, String? endsOn, String? reason})? lastEnded;
+  CommissionStatus? lastStatusFilter;
+
+  @override
+  Future<List<AgentAssignment>> schoolAgent(int schoolId) async => periods;
+
+  @override
+  Future<List<AgentAssignment>> assignSchool(
+    int schoolId, {
+    required int agentId,
+    String? rate,
+    String? startsOn,
+    String? reason,
+  }) async {
+    lastAssigned = (schoolId: schoolId, agentId: agentId, rate: rate, startsOn: startsOn, reason: reason);
+    periods = [periodFixture(agentId: agentId, rate: rate ?? '10.00'), ...periods];
+    return periods;
+  }
+
+  @override
+  Future<List<AgentAssignment>> endSchoolAgent(int schoolId, {String? endsOn, String? reason}) async {
+    lastEnded = (schoolId: schoolId, endsOn: endsOn, reason: reason);
+    return periods;
+  }
+
+  @override
+  Future<List<AgentAssignment>> agentSchools(int agentId) async => periods;
+
+  @override
+  Future<PaginatedResponse<CommissionLine>> commissions(
+    int agentId, {
+    CommissionStatus? status,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    lastStatusFilter = status;
+    final shown = [
+      for (final line in lines)
+        if (status == null || line.status == status) line,
+    ];
+    return PaginatedResponse(items: shown, currentPage: 1, lastPage: 1, total: shown.length, perPage: perPage);
+  }
+
+  @override
+  Future<List<CommissionTotals>> commissionSummary(int agentId) async => totals;
 }
+
+AgentAssignment periodFixture({
+  int id = 1,
+  int agentId = 1,
+  String rate = '10.00',
+  bool current = true,
+  bool upcoming = false,
+  String? endReason,
+}) => AgentAssignment(
+  id: id,
+  agentId: agentId,
+  agentCode: 'AG-000$agentId',
+  agentName: agentId == 1 ? 'Ravi Sharma' : 'Meena Iyer',
+  schoolId: 7,
+  schoolName: 'Bright Future School',
+  commissionRate: rate,
+  startsAt: DateTime(2026, 11, 30),
+  endsAt: current || upcoming ? null : DateTime(2026, 12, 15),
+  endReason: endReason,
+  isCurrent: current,
+  isUpcoming: upcoming,
+);
+
+CommissionLine lineFixture({
+  int id = 1,
+  double amount = 5000,
+  CommissionStatus status = CommissionStatus.pending,
+  String? cycleNote,
+}) => CommissionLine(
+  id: id,
+  isReversal: amount < 0,
+  status: status,
+  schoolName: 'Bright Future School',
+  paymentId: 40 + id,
+  paymentDate: '2026-11-30',
+  paymentType: 'annual_maintenance',
+  receivedTotal: 50000,
+  baseAmount: amount * 10,
+  rate: '10.00',
+  amount: amount,
+  currencyCode: 'INR',
+  availableOn: '2026-12-30',
+  cycleNote: cycleNote,
+);
 
 void main() {
   late FakeAgentsRepository repository;
@@ -126,6 +228,7 @@ void main() {
       expect(find.text('Ravi Sharma'), findsOneWidget);
       expect(find.text('AG-0001'), findsOneWidget);
       expect(find.textContaining('Default commission 10%'), findsWidgets);
+      expect(find.textContaining('0 schools'), findsWidgets);
       expect(find.text('Disabled'), findsWidgets);
       expect(find.textContaining('held 30 days'), findsOneWidget);
     });
@@ -305,6 +408,117 @@ void main() {
     });
   });
 
+  group("a school's agent", () {
+    Future<void> card(WidgetTester tester) async {
+      await pump(
+        tester,
+        const SingleChildScrollView(child: SchoolAgentCard(schoolId: 7, schoolName: 'Bright Future School')),
+      );
+    }
+
+    testWidgets('none yet: says what that means, and assigns at the agent\'s rate', (tester) async {
+      await card(tester);
+      expect(find.textContaining('earn no commission'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('school-agent-assign')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('assign-agent')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ravi Sharma · AG-0001').last);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextFormField, '10.00'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('assign-save')));
+      await tester.pumpAndSettle();
+
+      expect(repository.lastAssigned!.agentId, 1);
+      expect(repository.lastAssigned!.rate, '10.00');
+      expect(find.text('Agent saved for Bright Future School.'), findsOneWidget);
+      expect(find.textContaining('Ravi Sharma · AG-0001 · 10%'), findsOneWidget);
+    });
+
+    testWidgets('no agent chosen, or a bad rate, is refused before anything is sent', (tester) async {
+      await card(tester);
+      await tester.tap(find.byKey(const Key('school-agent-assign')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('assign-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose an agent'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('assign-agent')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ravi Sharma · AG-0001').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('assign-rate')), '0');
+      await tester.tap(find.byKey(const Key('assign-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Between 0.01 and 100'), findsOneWidget);
+      expect(repository.lastAssigned, isNull);
+    });
+
+    testWidgets('shows who has it now and who had it before, and ends it', (tester) async {
+      repository.periods = [
+        periodFixture(id: 2, agentId: 2, rate: '8.00'),
+        periodFixture(current: false, endReason: 'Moved to the west team'),
+      ];
+      await card(tester);
+
+      expect(find.textContaining('Meena Iyer · AG-0002 · 8%'), findsOneWidget);
+      expect(find.text('Earlier (1)'), findsOneWidget);
+      await tester.tap(find.text('Earlier (1)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Moved to the west team'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('school-agent-end')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('end-agent-reason')), 'Contract over');
+      await tester.tap(find.byKey(const Key('end-agent-save')));
+      await tester.pumpAndSettle();
+
+      expect(repository.lastEnded!.schoolId, 7);
+      expect(repository.lastEnded!.reason, 'Contract over');
+    });
+  });
+
+  group("an agent's page", () {
+    testWidgets('figures per currency, their schools, and every line - reversals and cycle notes too', (tester) async {
+      repository.totals = const [
+        CommissionTotals(currencyCode: 'INR', pending: 3000, available: 2000, requested: 0, paid: 0, earned: 5000),
+      ];
+      repository.periods = [periodFixture()];
+      repository.lines = [
+        lineFixture(),
+        lineFixture(
+          id: 2,
+          amount: -2000,
+          status: CommissionStatus.available,
+          cycleNote: 'Annual maintenance from a school billed monthly.',
+        ),
+      ];
+      await pump(tester, const AgentDetailScreen(agentId: 1));
+
+      expect(find.text('Ravi Sharma · AG-0001'), findsOneWidget);
+      expect(find.textContaining('5,000.00'), findsWidgets);
+      expect(find.text('Bright Future School'), findsWidgets);
+      expect(find.text('Bright Future School - reversed'), findsOneWidget);
+      expect(find.text('Annual maintenance from a school billed monthly.'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(SegmentedButton<CommissionStatus?>, 'Available'));
+      await tester.pumpAndSettle();
+      expect(repository.lastStatusFilter, CommissionStatus.available);
+      expect(find.text('Bright Future School - reversed'), findsOneWidget);
+    });
+
+    testWidgets('with nothing yet, it says so', (tester) async {
+      await pump(tester, const AgentDetailScreen(agentId: 1));
+
+      expect(find.text('No commission yet.'), findsOneWidget);
+      expect(find.textContaining('No schools yet'), findsOneWidget);
+    });
+  });
+
   group("the agent's own home", () {
     testWidgets('shows their details, never the Super Admin\'s notes', (tester) async {
       await pump(tester, const AgentHomeScreen());
@@ -375,13 +589,25 @@ void main() {
       expect(path(container), '/profile');
     });
 
-    testWidgets('the Super Admin opens Agents', (tester) async {
+    testWidgets('the Super Admin opens Agents, and an agent\'s page from it', (tester) async {
       final container = await app(tester, sessionUser(UserRole.superAdmin));
       container.read(routerProvider).go('/agents');
       await tester.pumpAndSettle();
 
       expect(path(container), '/agents');
-      expect(find.text('Ravi Sharma'), findsOneWidget);
+      await tester.tap(find.text('Ravi Sharma'));
+      await tester.pumpAndSettle();
+
+      expect(path(container), '/agents/1');
+      expect(find.text('Ravi Sharma · AG-0001'), findsOneWidget);
+    });
+
+    testWidgets("an agent cannot open another agent's page", (tester) async {
+      final container = await app(tester, agentUser());
+      container.read(routerProvider).go('/agents/1');
+      await tester.pumpAndSettle();
+
+      expect(path(container), '/agent');
     });
   });
 }

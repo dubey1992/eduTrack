@@ -138,3 +138,26 @@ class AgentSettingsRequest(AgentForm):
             raise serializers.ValidationError(at_most("payout_minimum", PAYOUT_MINIMUM_MAX))
 
         return value
+
+
+class AssignAgentRequest(AgentForm):
+    """`POST schools/{id}/agent`: give the school to an agent - or change
+    the agent, or the rate - from today or a later day."""
+
+    agent_id = LaravelIntegerField("agent_id")
+    commission_rate = MoneyField("commission_rate", required=False, allow_null=True)
+    starts_on = LaravelDateField("starts_on", required=False, allow_null=True)
+    reason = LaravelCharField("reason", max_length=500, required=False, allow_null=True)
+
+    def validate_commission_rate(self, value):
+        if value is not None and (value <= 0 or value > RATE_MAX):
+            raise serializers.ValidationError(must_be_between("commission_rate", "0.01", "100"))
+
+        return value
+
+
+class EndAssignmentRequest(AgentForm):
+    """`POST schools/{id}/agent/end`: the school has no agent from a day."""
+
+    ends_on = LaravelDateField("ends_on", required=False, allow_null=True)
+    reason = LaravelCharField("reason", max_length=500, required=False, allow_null=True)

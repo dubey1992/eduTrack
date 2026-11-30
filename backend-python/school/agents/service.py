@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from .. import audit, hashing, queue, tokens
 from ..enums import AgentStatus, UserRole, UserStatus
-from ..errors import AgentDeactivated
+from ..errors import AgentDeactivated, AgentHasSchools
 from ..models import Agent, AgentSettings, User
 
 MODULE = "agents"
@@ -172,6 +172,19 @@ class AgentService:
 
             if before == AgentStatus.DEACTIVATED:
                 raise AgentDeactivated("A deactivated agent can't be switched back on. Add them again if they return.")
+
+            # Their schools go to somebody else first (decision 7), so no
+            # school is left earning for an agent who can never be paid again.
+            if status == AgentStatus.DEACTIVATED:
+                from .assignments import schools_held
+
+                held = schools_held(agent.id).count()
+
+                if held:
+                    raise AgentHasSchools(
+                        f"{agent.user.name} still has {held} school{'s' if held != 1 else ''}. "
+                        "Give them to another agent, or end them, first."
+                    )
 
             now = timezone.now()
             agent.status = status

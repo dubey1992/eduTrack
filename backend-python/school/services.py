@@ -4737,6 +4737,12 @@ class PaymentService:
                 new={**audit.fields_of(payment), "items": payment_items.described(payment.items.all())},
             )
 
+            # The school's agent earns on it, if the school has one
+            # (docs/agents.md) - committed with the payment or not at all.
+            from .agents.commission import CommissionService
+
+            CommissionService.sync(payment)
+
             cls.send_receipt(payment)
 
         return payment
@@ -4800,6 +4806,11 @@ class PaymentService:
                     )
 
             after = (payment.amount, payment.paid_amount, payment.status, lines_after)
+
+            # More received, less, or cancelled: the agent's commission follows.
+            from .agents.commission import CommissionService
+
+            CommissionService.sync(payment)
 
             # Only when the money or the standing changed. Re-sending a receipt
             # because somebody corrected a reference number would be noise.

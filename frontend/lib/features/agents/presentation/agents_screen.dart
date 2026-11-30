@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/paginated_response.dart';
 import '../../../core/theme/app_colors.dart';
@@ -216,67 +217,73 @@ class _AgentCard extends StatelessWidget {
 
     return Card(
       key: Key('agent-${agent.id}'),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(agent.name, style: Theme.of(context).textTheme.titleSmall),
-                      Text(agent.code, style: TextStyle(color: muted)),
-                      StatusBadge(label: agent.status.label, tone: _tone),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text('${agent.email} · ${agent.mobile}', style: TextStyle(color: muted, fontSize: 13)),
-                  Text(
-                    'Default commission ${agent.rateLabel} · joined ${formatIsoDate(agent.joinedOn)}',
-                    style: TextStyle(color: muted, fontSize: 13),
-                  ),
-                  if ((agent.notes ?? '').isNotEmpty)
-                    Text(
-                      agent.notes!,
-                      style: TextStyle(color: muted, fontSize: 12, fontStyle: FontStyle.italic),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.go('/agents/${agent.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(agent.name, style: Theme.of(context).textTheme.titleSmall),
+                        Text(agent.code, style: TextStyle(color: muted)),
+                        StatusBadge(label: agent.status.label, tone: _tone),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 4),
+                    Text('${agent.email} · ${agent.mobile}', style: TextStyle(color: muted, fontSize: 13)),
+                    Text(
+                      'Default commission ${agent.rateLabel} · '
+                      '${agent.schoolsCount} school${agent.schoolsCount == 1 ? '' : 's'} · '
+                      'joined ${formatIsoDate(agent.joinedOn)}',
+                      style: TextStyle(color: muted, fontSize: 13),
+                    ),
+                    if ((agent.notes ?? '').isNotEmpty)
+                      Text(
+                        agent.notes!,
+                        style: TextStyle(color: muted, fontSize: 12, fontStyle: FontStyle.italic),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (!ended)
-              PopupMenuButton<String>(
-                key: Key('agent-actions-${agent.id}'),
-                tooltip: 'Actions',
-                onSelected: (action) async {
-                  switch (action) {
-                    case 'edit':
-                      final saved = await showDialog<Agent>(
-                        context: context,
-                        builder: (_) => AgentFormDialog(agent: agent),
-                      );
-                      if (saved != null) onSaved('${saved.name} saved.');
-                    case 'enable':
-                      if (context.mounted) await _status(context, AgentStatus.active);
-                    case 'disable':
-                      if (context.mounted) await _status(context, AgentStatus.disabled);
-                    case 'deactivate':
-                      if (context.mounted) await _status(context, AgentStatus.deactivated);
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  if (agent.status == AgentStatus.disabled)
-                    const PopupMenuItem(value: 'enable', child: Text('Switch back on'))
-                  else
-                    const PopupMenuItem(value: 'disable', child: Text('Disable')),
-                  const PopupMenuItem(value: 'deactivate', child: Text('Deactivate')),
-                ],
-              ),
-          ],
+              if (!ended)
+                PopupMenuButton<String>(
+                  key: Key('agent-actions-${agent.id}'),
+                  tooltip: 'Actions',
+                  onSelected: (action) async {
+                    switch (action) {
+                      case 'edit':
+                        final saved = await showDialog<Agent>(
+                          context: context,
+                          builder: (_) => AgentFormDialog(agent: agent),
+                        );
+                        if (saved != null) onSaved('${saved.name} saved.');
+                      case 'enable':
+                        if (context.mounted) await _status(context, AgentStatus.active);
+                      case 'disable':
+                        if (context.mounted) await _status(context, AgentStatus.disabled);
+                      case 'deactivate':
+                        if (context.mounted) await _status(context, AgentStatus.deactivated);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    if (agent.status == AgentStatus.disabled)
+                      const PopupMenuItem(value: 'enable', child: Text('Switch back on'))
+                    else
+                      const PopupMenuItem(value: 'disable', child: Text('Disable')),
+                    const PopupMenuItem(value: 'deactivate', child: Text('Deactivate')),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

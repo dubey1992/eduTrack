@@ -629,6 +629,62 @@ class Agent(models.Model):
         db_table = 'agents'
 
 
+class AgentSchoolAssignment(models.Model):
+    """Which agent has a school, at what rate, from when until when
+    (docs/agents.md, AG2). ends_at null is the current period. Never edited
+    after the fact except to end it; a change starts a new period."""
+
+    id = models.BigAutoField(primary_key=True)
+    agent = models.ForeignKey('Agent', models.DO_NOTHING, related_name='assignments')
+    school = models.ForeignKey('School', models.DO_NOTHING, related_name='+')
+    commission_rate = models.DecimalField(max_digits=5, decimal_places=2)
+    starts_at = UtcDateTimeField()
+    ends_at = UtcDateTimeField(blank=True, null=True)
+    end_reason = models.CharField(max_length=500, blank=True, null=True)
+    created_by = models.ForeignKey(
+        'User', models.DO_NOTHING, db_column='created_by', blank=True, null=True, related_name='+'
+    )
+    ended_by = models.ForeignKey(
+        'User', models.DO_NOTHING, db_column='ended_by', blank=True, null=True, related_name='+'
+    )
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'agent_school_assignments'
+
+
+class AgentCommission(models.Model):
+    """One change in what a payment earns its agent (docs/agents.md, AG2):
+    signed, so an agent's figures are sums. Written only by
+    school/agents/commission.py; never deleted."""
+
+    id = models.BigAutoField(primary_key=True)
+    agent = models.ForeignKey('Agent', models.DO_NOTHING, related_name='commissions')
+    school = models.ForeignKey('School', models.DO_NOTHING, related_name='+')
+    payment = models.ForeignKey('Payment', models.DO_NOTHING, related_name='agent_commissions')
+    assignment = models.ForeignKey('AgentSchoolAssignment', models.DO_NOTHING, related_name='commissions')
+    kind = models.CharField(max_length=20)
+    billing_cycle = models.CharField(max_length=10, blank=True, null=True)
+    payment_type = models.CharField(max_length=40)
+    received_total = models.DecimalField(max_digits=12, decimal_places=2)
+    base_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    rate = models.DecimalField(max_digits=5, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency_code = models.CharField(max_length=3)
+    status = models.CharField(max_length=20)
+    available_on = models.DateField()
+    payout_request_id = models.BigIntegerField(blank=True, null=True)
+    split_from = models.ForeignKey('self', models.DO_NOTHING, blank=True, null=True, related_name='+')
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'agent_commissions'
+
+
 class AgentSettings(models.Model):
     """The platform's commission rules - one row (docs/agents.md)."""
 

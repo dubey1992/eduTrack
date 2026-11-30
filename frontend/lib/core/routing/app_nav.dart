@@ -954,6 +954,7 @@ class AppNav {
     if (RegExp(r'^/examinations/\d+$').hasMatch(path)) return '/examinations';
     if (RegExp(r'^/meetings/\d+/classes/\d+$').hasMatch(path)) return '/meetings';
     if (RegExp(r'^/gallery/\d+$').hasMatch(path)) return '/gallery';
+    if (RegExp(r'^/agents/\d+$').hasMatch(path)) return '/agents';
     return path;
   }
 

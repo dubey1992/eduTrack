@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
 import 'agent.dart';
+import 'commission.dart';
 
 final agentsRepositoryProvider = Provider<AgentsRepository>((ref) => AgentsRepository(ref.watch(dioClientProvider)));
 
@@ -34,6 +35,13 @@ class AgentsRepository {
         },
       );
       return PaginatedResponse.fromJson(response.data as Map<String, dynamic>, Agent.fromJson);
+    });
+  }
+
+  Future<Agent> get(int id) {
+    return _call(() async {
+      final response = await _dio.get('/agents/$id');
+      return Agent.fromJson(response.data as Map<String, dynamic>);
     });
   }
 
@@ -76,6 +84,74 @@ class AgentsRepository {
       return AgentSettings.fromJson(response.data as Map<String, dynamic>);
     });
   }
+
+  /// The school's agent now, any to come, and every period before - newest first.
+  Future<List<AgentAssignment>> schoolAgent(int schoolId) {
+    return _call(() async {
+      final response = await _dio.get('/schools/$schoolId/agent');
+      return _assignments(response.data);
+    });
+  }
+
+  /// Gives the school to [agentId] - or changes the agent or the rate - from
+  /// [startsOn] (today when null). [rate] null means the agent's default.
+  Future<List<AgentAssignment>> assignSchool(
+    int schoolId, {
+    required int agentId,
+    String? rate,
+    String? startsOn,
+    String? reason,
+  }) {
+    return _call(() async {
+      final response = await _dio.post(
+        '/schools/$schoolId/agent',
+        data: {'agent_id': agentId, 'commission_rate': ?rate, 'starts_on': ?startsOn, 'reason': ?reason},
+      );
+      return _assignments(response.data);
+    });
+  }
+
+  Future<List<AgentAssignment>> endSchoolAgent(int schoolId, {String? endsOn, String? reason}) {
+    return _call(() async {
+      final response = await _dio.post('/schools/$schoolId/agent/end', data: {'ends_on': ?endsOn, 'reason': ?reason});
+      return _assignments(response.data);
+    });
+  }
+
+  /// Every school the agent has had, the open ones first.
+  Future<List<AgentAssignment>> agentSchools(int agentId) {
+    return _call(() async {
+      final response = await _dio.get('/agents/$agentId/schools');
+      return _assignments(response.data);
+    });
+  }
+
+  Future<PaginatedResponse<CommissionLine>> commissions(
+    int agentId, {
+    CommissionStatus? status,
+    int page = 1,
+    int perPage = 20,
+  }) {
+    return _call(() async {
+      final response = await _dio.get(
+        '/agents/$agentId/commissions',
+        queryParameters: {'status': ?status?.apiValue, 'page': page, 'per_page': perPage},
+      );
+      return PaginatedResponse.fromJson(response.data as Map<String, dynamic>, CommissionLine.fromJson);
+    });
+  }
+
+  Future<List<CommissionTotals>> commissionSummary(int agentId) {
+    return _call(() async {
+      final response = await _dio.get('/agents/$agentId/commission-summary');
+      return CommissionTotals.listFromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  static List<AgentAssignment> _assignments(Object? data) => [
+    for (final row in ((data as Map<String, dynamic>)['data'] as List).cast<Map<String, dynamic>>())
+      AgentAssignment.fromJson(row),
+  ];
 
   /// The signed-in agent's own record.
   Future<Agent> me() {

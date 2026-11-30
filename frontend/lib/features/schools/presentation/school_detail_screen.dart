@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../agents/presentation/school_agent_card.dart';
 import '../../../core/models/module_access.dart';
 import '../../../core/models/user_role.dart';
 import '../../auth/application/auth_notifier.dart';
@@ -96,6 +97,10 @@ class _Detail extends ConsumerWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                // Who signed the school up, and their commission rate
+                // (docs/agents.md) - the platform's business alone.
+                SchoolAgentCard(schoolId: school.id, schoolName: school.name),
                 const SizedBox(height: 16),
               ],
               // One map, not two of the same place stacked. Somebody who

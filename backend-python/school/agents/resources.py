@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..models import Agent, AgentSettings
 
 
-def agent_resource(agent: Agent, *, for_agent: bool = False) -> dict:
+def agent_resource(agent: Agent, *, for_agent: bool = False, schools_count: int | None = None) -> dict:
     """An agent as the Super Admin sees them. `for_agent` is the agent's own
     view of themselves: the Super Admin's notes and who added them stay out."""
     user = agent.user
@@ -23,6 +23,9 @@ def agent_resource(agent: Agent, *, for_agent: bool = False) -> dict:
         "status": agent.status,
     }
 
+    if schools_count is not None:
+        row["schools_count"] = schools_count
+
     if not for_agent:
         row.update({
             "notes": agent.notes,
@@ -37,4 +40,74 @@ def agent_settings_resource(row: AgentSettings) -> dict:
     return {
         "commission_hold_days": row.commission_hold_days,
         "payout_minimum": str(row.payout_minimum),
+    }
+
+
+def assignment_resource(period) -> dict:
+    """A period of a school with an agent."""
+    from django.utils import timezone
+
+    now = timezone.now()
+    agent = period.agent
+
+    return {
+        "id": period.id,
+        "agent": {"id": agent.id, "code": agent.code, "name": agent.user.name, "status": agent.status},
+        "school": {"id": period.school_id, "name": period.school.name},
+        "commission_rate": str(period.commission_rate),
+        "starts_at": period.starts_at.isoformat(),
+        "ends_at": period.ends_at.isoformat() if period.ends_at else None,
+        "end_reason": period.end_reason,
+        "is_current": period.starts_at <= now and (period.ends_at is None or period.ends_at > now),
+        "is_upcoming": period.starts_at > now and (period.ends_at is None or period.ends_at > period.starts_at),
+        "created_by": period.created_by.name if period.created_by else None,
+        "ended_by": period.ended_by.name if period.ended_by else None,
+    }
+
+
+def cycle_note(line) -> str | None:
+    """Says so when a payment's maintenance does not match the school's
+    billing cycle, so a wrong cycle or service gets noticed. It still earns."""
+    kinds = set(filter(None, (line.payment_type or "").split(",")))
+
+    if not kinds:
+        return None
+
+    if line.billing_cycle is None:
+        return "The school's billing cycle is not set."
+
+    if line.billing_cycle == "monthly" and "annual_maintenance" in kinds:
+        return "Annual maintenance from a school billed monthly."
+
+    if line.billing_cycle == "annual" and "monthly_maintenance" in kinds:
+        return "Monthly maintenance from a school billed annually."
+
+    return None
+
+
+def commission_resource(line) -> dict:
+    payment = line.payment
+
+    return {
+        "id": line.id,
+        "kind": line.kind,
+        "status": line.status,
+        "school": {"id": line.school_id, "name": line.school.name},
+        "payment": {
+            "id": payment.id,
+            "payment_date": payment.payment_date.isoformat(),
+            "amount": str(payment.amount),
+            "paid_amount": str(payment.paid_amount),
+            "status": payment.status,
+        },
+        "billing_cycle": line.billing_cycle,
+        "payment_type": line.payment_type,
+        "received_total": str(line.received_total),
+        "base_amount": str(line.base_amount),
+        "rate": str(line.rate),
+        "amount": str(line.amount),
+        "currency_code": line.currency_code,
+        "available_on": line.available_on.isoformat(),
+        "created_at": line.created_at.isoformat() if line.created_at else None,
+        "cycle_note": cycle_note(line),
     }

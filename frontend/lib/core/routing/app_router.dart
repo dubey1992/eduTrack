@@ -28,6 +28,7 @@ import '../../features/demo_requests/presentation/demo_request_screen.dart';
 import '../../features/early_access/presentation/early_access_screen.dart';
 import '../../features/offline_fees/presentation/offline_fee_counter_view.dart';
 import '../../features/offline_fees/presentation/offline_payments_screen.dart';
+import '../../features/agents/presentation/agent_detail_screen.dart';
 import '../../features/agents/presentation/agent_home_screen.dart';
 import '../../features/agents/presentation/agents_screen.dart';
 import '../../features/fees/presentation/fee_discounts_screen.dart';
@@ -157,6 +158,7 @@ final _appRoutePatterns = [
   RegExp(r'^/examinations/\d+$'),
   RegExp(r'^/meetings/\d+/classes/\d+$'),
   RegExp(r'^/gallery/\d+$'),
+  RegExp(r'^/agents/\d+$'),
   _websitePage,
 ];
 
@@ -424,6 +426,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/fee-receipts', builder: (context, state) => const FeeReceiptsScreen()),
           GoRoute(path: '/fee-discounts', builder: (context, state) => const FeeDiscountsScreen()),
           GoRoute(path: '/agents', builder: (context, state) => const AgentsScreen()),
+          GoRoute(
+            path: '/agents/:id',
+            builder: (context, state) {
+              final id = int.tryParse(state.pathParameters['id'] ?? '');
+              return id == null ? NotFoundScreen(location: state.uri.toString()) : AgentDetailScreen(agentId: id);
+            },
+          ),
           GoRoute(path: '/agent', builder: (context, state) => const AgentHomeScreen()),
           GoRoute(
             path: '/student-fees',

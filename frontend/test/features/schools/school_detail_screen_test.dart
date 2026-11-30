@@ -1,3 +1,4 @@
+import 'package:edutrack_app/features/agents/data/agents_repository.dart';
 import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/theme/app_theme.dart';
 import 'package:edutrack_app/features/schools/data/models/school.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../agents/agents_test.dart' show FakeAgentsRepository;
 import '../../support/fake_auth_repository.dart';
 import '../../support/fake_transport_repository.dart';
 import '../../support/fake_map.dart';
@@ -63,6 +65,8 @@ Widget wrap(FakeSchoolRepository fake, {bool mapWorks = true, AuthenticatedUser 
       schoolRepositoryProvider.overrideWithValue(fake),
       authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: actor)),
       transportRepositoryProvider.overrideWithValue(FakeTransportRepository()),
+      // The Super Admin's Agent card (docs/agents.md) reads the school's agent.
+      agentsRepositoryProvider.overrideWithValue(FakeAgentsRepository()),
       ...(mapWorks ? [...mapIsAvailable(renderer), ...mapPinsAreReady()] : mapIsUnavailable()),
     ],
     child: MaterialApp(
@@ -83,6 +87,26 @@ void main() {
     expect(fake.finds, 1);
     expect(fake.lastFound, 7);
     expect(find.text('Abbey Road School'), findsOneWidget);
+  });
+
+  testWidgets("the school's agent is the Super Admin's to see - nobody else's", (tester) async {
+    tester.view.physicalSize = const Size(1400, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(FakeSchoolRepository(schools: [_school()])));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('school-agent-card')), findsOneWidget);
+
+    // A fresh app, signed in as somebody else.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      wrap(
+        FakeSchoolRepository(schools: [_school()]),
+        actor: const AuthenticatedUser(id: 2, name: 'Group', email: 'group@example.com', role: UserRole.groupAdmin),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('school-agent-card')), findsNothing);
   });
 
   testWidgets('it shows the facts somebody opened it for', (tester) async {

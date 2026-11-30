@@ -99,6 +99,22 @@ class AgentStatus(models.TextChoices):
     DEACTIVATED = "deactivated", "Deactivated"
 
 
+class AgentCommissionKind(models.TextChoices):
+    EARNED = "earned", "Earned"
+    REVERSAL = "reversal", "Reversed"
+
+
+class AgentCommissionStatus(models.TextChoices):
+    """Where a commission line stands (docs/agents.md). Pending until the
+    holding period is over, then available to ask for; requested once a
+    payout request holds it, paid once that request is paid."""
+
+    PENDING = "pending", "Pending"
+    AVAILABLE = "available", "Available"
+    REQUESTED = "requested", "Requested"
+    PAID = "paid", "Paid"
+
+
 class BillingCycle(models.TextChoices):
     """How often a school pays School365AI its maintenance (docs/agents.md,
     decision 1). A label only: it never decides whether a school can use the

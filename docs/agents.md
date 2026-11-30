@@ -1,6 +1,6 @@
 # Agents and commission - plan (2026-11-30)
 
-**Status: approved 2026-11-30; AG1 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+**Status: approved 2026-11-30; AG1 + AG2 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
 Management Module" and the decisions below (2026-11-30). Nothing is built yet.
 
 School365AI signs up schools through agents. The Super Admin creates agents and
@@ -207,7 +207,28 @@ keyed by event and record so a retry never sends twice.
 - Disabling or deactivating ends the agent's sessions at once; sign-in then says
   "This agent account is switched off. Contact School365AI."
 - Agents never appear in, and cannot be edited through, Admin Users.
-- Still to come in AG2: deactivating will require the agent's schools to be moved first.
+
+## As built - AG2
+
+- A school's page (Super Admin) has an **Agent** card: who has it now, at what rate and
+  since when, who is to come, and the earlier periods. **Assign agent** / **Change agent
+  or rate** picks an active agent; the rate starts at the agent's standard rate and can
+  be changed; the start is today or a later day, never earlier. **End** leaves the
+  school without an agent from a day.
+- Commission is worked out whenever a payment is recorded or edited (cancelling is an
+  edit), in the same transaction - see "How commission is worked out" above. The
+  uniqueness rule in the plan became "work out the difference": the lines already
+  written for a payment add up to what it has earned, and only the difference is
+  written, so running it twice writes nothing.
+- A reversal is taken from the payment's pending commission first (released on the same
+  day), then from what is available now.
+- `manage.py release_agent_commission` (daily cron) makes pending commission available
+  once its holding period is over.
+- An agent with schools cannot be deactivated (`AGENT_HAS_SCHOOLS`); only an active
+  agent is given a school (`AGENT_NOT_ACTIVE`).
+- The agent list shows each agent's number of schools; an agent's page shows their
+  figures per currency, their schools and every commission line, with a warning when a
+  payment's maintenance does not match the school's billing cycle.
 
 ## Phases
 

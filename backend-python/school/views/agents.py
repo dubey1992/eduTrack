@@ -3,6 +3,9 @@
 The Super Admin's:
 - GET/POST agents, GET/PATCH agents/{id}, POST agents/{id}/status
 - GET/PATCH agent-settings
+- GET/POST schools/{id}/agent, POST schools/{id}/agent/end (AG2)
+- GET agents/{id}/schools, GET agents/{id}/commissions,
+  GET agents/{id}/commission-summary (AG2)
 
 The agent's own (an agent's session reaches nothing else -
 school/authentication.py):
@@ -11,17 +14,29 @@ school/authentication.py):
 
 from __future__ import annotations
 
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ..agents.requests import AgentSettingsRequest, AgentStatusRequest, StoreAgentRequest, UpdateAgentRequest
-from ..agents.resources import agent_resource, agent_settings_resource
+from ..agents.assignments import AssignmentService
+from ..agents.commission import totals
+from ..agents.requests import (
+    AgentSettingsRequest,
+    AgentStatusRequest,
+    AssignAgentRequest,
+    EndAssignmentRequest,
+    StoreAgentRequest,
+    UpdateAgentRequest,
+)
+from ..agents.resources import agent_resource, agent_settings_resource, assignment_resource, commission_resource
 from ..agents.service import AgentService, AgentSettingsService
-from ..enums import UserRole
-from ..models import Agent
+from ..enums import AgentCommissionStatus, UserRole
+from ..models import Agent, AgentCommission, School
+from ..fees.requests import raise_if
+from ..validation import does_not_exist, selected_is_invalid
 from ..pagination import LaravelPagination
 from ..policies import authorize
 
@@ -42,11 +57,13 @@ def agents(request) -> Response:
 
         return Response(agent_resource(agent), status=status.HTTP_201_CREATED)
 
-    rows = AgentService.listed(request.query_params)
+    rows = AgentService.listed(request.query_params).annotate(
+        held=Count("assignments", filter=Q(assignments__ends_at__isnull=True))
+    )
     paginator = LaravelPagination()
     page = paginator.paginate_queryset(rows, request)
 
-    return paginator.get_paginated_response([agent_resource(agent) for agent in page])
+    return paginator.get_paginated_response([agent_resource(agent, schools_count=agent.held) for agent in page])
 
 
 @api_view(["GET", "PATCH"])
@@ -97,3 +114,92 @@ def me(request) -> Response:
     found = get_object_or_404(AgentService.query(), user_id=request.user.id)
 
     return Response(agent_resource(found, for_agent=True))
+
+
+# -- schools and their agents (AG2) ------------------------------------------
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def school_agent(request, school_id: int) -> Response:
+    """The school's agent now, any to come, and every period before."""
+    super_admin_only(request)
+    school = get_object_or_404(School, pk=school_id)
+
+    if request.method == "POST":
+        form = AssignAgentRequest(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        agent = AgentService.query().filter(pk=data["agent_id"]).first()
+
+        if agent is None:
+            raise_if({"agent_id": [does_not_exist("agent_id")]})
+
+        AssignmentService.assign(
+            school, agent, data.get("commission_rate"), data.get("starts_on"), data.get("reason"), request.user
+        )
+
+    return Response({"data": [assignment_resource(period) for period in AssignmentService.history(school.id)]})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def school_agent_end(request, school_id: int) -> Response:
+    super_admin_only(request)
+    school = get_object_or_404(School, pk=school_id)
+
+    form = EndAssignmentRequest(data=request.data)
+    form.is_valid(raise_exception=True)
+    AssignmentService.end(school, form.validated_data.get("ends_on"), form.validated_data.get("reason"), request.user)
+
+    return Response({"data": [assignment_resource(period) for period in AssignmentService.history(school.id)]})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def agent_schools(request, agent_id: int) -> Response:
+    """Every school the agent has had, the open ones first."""
+    super_admin_only(request)
+    agent = get_object_or_404(Agent, pk=agent_id)
+    periods = (
+        agent.assignments.select_related(*AssignmentService.WITH)
+        .order_by(F("ends_at").desc(nulls_first=True), "-starts_at", "-id")
+    )
+
+    return Response({"data": [assignment_resource(period) for period in periods]})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def agent_commissions(request, agent_id: int) -> Response:
+    """The agent's commission lines, newest first; filtered by status or school."""
+    super_admin_only(request)
+    agent = get_object_or_404(Agent, pk=agent_id)
+    rows = AgentCommission.objects.select_related("school", "payment").filter(agent_id=agent.id)
+    wanted = request.query_params.get("status")
+
+    if wanted:
+        if wanted not in AgentCommissionStatus.values:
+            raise_if({"status": [selected_is_invalid("status")]})
+        rows = rows.filter(status=wanted)
+
+    school_id = request.query_params.get("school_id")
+    if school_id:
+        if not str(school_id).isdigit():
+            raise_if({"school_id": [selected_is_invalid("school_id")]})
+        rows = rows.filter(school_id=int(school_id))
+
+    paginator = LaravelPagination()
+    page = paginator.paginate_queryset(rows.order_by("-created_at", "-id"), request)
+
+    return paginator.get_paginated_response([commission_resource(line) for line in page])
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def agent_commission_summary(request, agent_id: int) -> Response:
+    """Pending, available, requested, paid and earned - per currency."""
+    super_admin_only(request)
+    agent = get_object_or_404(Agent, pk=agent_id)
+
+    return Response({"by_currency": totals(AgentCommission.objects.filter(agent_id=agent.id))})

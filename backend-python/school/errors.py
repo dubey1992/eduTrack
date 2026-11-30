@@ -1119,6 +1119,21 @@ class AgentPortalOnly(ApiError):
         super().__init__("This account is for the School365AI Agent Portal only.")
 
 
+class AgentNotActive(ApiError):
+    """Only an active agent is given a school (docs/agents.md, AG2)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "AGENT_NOT_ACTIVE"
+
+
+class AgentHasSchools(ApiError):
+    """An agent's schools go to somebody else before the agent is
+    deactivated (docs/agents.md, decision 7)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "AGENT_HAS_SCHOOLS"
+
+
 class AgentDeactivated(ApiError):
     """A deactivated agent is permanent (docs/agents.md, decision 7)."""
 
