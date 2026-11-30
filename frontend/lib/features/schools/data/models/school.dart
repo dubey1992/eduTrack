@@ -11,6 +11,25 @@ enum SchoolStatus {
   static SchoolStatus fromApiValue(String value) => SchoolStatus.values.firstWhere((s) => s.apiValue == value);
 }
 
+/// How often a school pays its maintenance (docs/agents.md, AG1) - a label
+/// for commission and reports, never a gate on the product.
+enum BillingCycle {
+  monthly('monthly', 'Monthly'),
+  annual('annual', 'Annual');
+
+  const BillingCycle(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static BillingCycle? fromApiValue(String? value) {
+    for (final cycle in values) {
+      if (cycle.apiValue == value) return cycle;
+    }
+    return null;
+  }
+}
+
 /// What kind of account a school is (docs/school-categories.md). Beside its
 /// status, never instead of it.
 enum SchoolCategory {
@@ -59,6 +78,7 @@ class School {
     this.trialEndsOn,
     this.trialEndsLabel,
     this.trialDaysLeft,
+    this.billingCycle,
   });
 
   factory School.fromJson(Map<String, dynamic> json) {
@@ -89,6 +109,7 @@ class School {
       trialEndsOn: json['trial_ends_on'] as String?,
       trialEndsLabel: json['trial_ends_label'] as String?,
       trialDaysLeft: json['trial_days_left'] as int?,
+      billingCycle: BillingCycle.fromApiValue(json['billing_cycle'] as String?),
     );
   }
 
@@ -149,6 +170,9 @@ class School {
   /// Negative once the trial has ended. The school keeps working.
   final int? trialDaysLeft;
 
+  /// Null until the Super Admin sets it.
+  final BillingCycle? billingCycle;
+
   /// "Trial ends in 5 days", "Trial ends today", "Trial ended 09/01/2026" -
   /// or null for a school that is not in trial.
   String? get trialNote {
@@ -185,6 +209,7 @@ class School {
       trialEndsOn: trialEndsOn,
       trialEndsLabel: trialEndsLabel,
       trialDaysLeft: trialDaysLeft,
+      billingCycle: billingCycle,
     );
   }
 }

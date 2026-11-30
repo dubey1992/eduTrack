@@ -10,6 +10,7 @@ import '../application/school_list_notifier.dart';
 import 'widgets/coordinates_fields.dart';
 import 'widgets/parent_school_field.dart';
 import 'widgets/postal_code_field.dart';
+import 'widgets/billing_cycle_field.dart';
 import 'widgets/school_category_field.dart';
 import 'widgets/timezone_field.dart';
 import 'widgets/working_days_field.dart';
@@ -43,6 +44,7 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
   late WorkingWeek _workingDays = widget.school.workingDays;
   late int? _parentSchoolId = widget.school.parentSchoolId;
   late SchoolCategory _category = widget.school.category;
+  late BillingCycle? _billingCycle = widget.school.billingCycle;
   late DateTime? _trialEndsOn = widget.school.trialEndsOn == null ? null : DateTime.parse(widget.school.trialEndsOn!);
 
   bool _isSubmitting = false;
@@ -101,6 +103,8 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
             longitude: _longitudeController.text.trim(),
             category: _category,
             trialEndsOn: _trialEndsOn,
+            setBillingCycle: true,
+            billingCycle: _billingCycle,
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('School updated.')));
@@ -151,6 +155,12 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
                   onTrialEndsOnChanged: (value) => setState(() => _trialEndsOn = value),
                   categoryError: _fieldErrors['category']?.first,
                   trialEndsOnError: _fieldErrors['trial_ends_on']?.first,
+                ),
+                const SizedBox(height: 10),
+                BillingCycleField(
+                  value: _billingCycle,
+                  onChanged: (value) => setState(() => _billingCycle = value),
+                  errorText: _fieldErrors['billing_cycle']?.first,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(

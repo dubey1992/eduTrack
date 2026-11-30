@@ -23,6 +23,7 @@ import zoneinfo
 
 from . import attendants, audit, class_levels, hashing, roll_numbers, mailer, marketing, notices, notifications, payment_items, permissions, school_breaks, site_pages, sms, syllabus_scope, whatsapp
 from .enums import (
+    BillingCycle,
     GradeScaleKind,
     UserStatus,
     PromotionOutcome,
@@ -443,6 +444,9 @@ class SchoolForm(serializers.Serializer):
     # create, a school is live - the API's callers before categories existed.
     category = LaravelCharField("category", max_length=20, required=False)
     trial_ends_on = LaravelDateField("trial_ends_on", required=False, allow_null=True)
+    # How often the school pays its maintenance (docs/agents.md, AG1): a label
+    # for commission and reports, never a gate on the product.
+    billing_cycle = LaravelCharField("billing_cycle", max_length=10, required=False, allow_null=True)
 
     def __init__(self, *args, school: School = None, **kwargs) -> None:
         if "data" in kwargs:
@@ -471,6 +475,12 @@ class SchoolForm(serializers.Serializer):
     def validate_category(self, value: str) -> str:
         if value not in SchoolCategory.values:
             raise serializers.ValidationError(selected_is_invalid("category"))
+
+        return value
+
+    def validate_billing_cycle(self, value):
+        if value is not None and value not in BillingCycle.values:
+            raise serializers.ValidationError(selected_is_invalid("billing_cycle"))
 
         return value
 

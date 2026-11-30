@@ -165,6 +165,7 @@ class _Facts extends StatelessWidget {
               ('Currency', school.currencyCode),
               ('Timezone', school.timezone),
               ('Working days', school.workingDays.summary),
+              ('Billing cycle', school.billingCycle?.label ?? 'Not set'),
             ])
               if ((fact.$2 ?? '').trim().isNotEmpty)
                 Padding(

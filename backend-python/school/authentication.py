@@ -25,6 +25,18 @@ FAMILY_API = "/api/v1/family/"
 # Public pages - privacy, terms - which anybody may read, a family included.
 PUBLIC_PAGES = "/api/v1/pages/"
 
+# What an agent's session may reach (docs/agents.md): the Agent Portal's own
+# API, their own account - signing out, password, sessions, profile - and the
+# public pages. `/me` is matched exactly: as a prefix it would also let in
+# /meetings and /messages.
+AGENT_API = "/api/v1/agent/"
+AGENT_ACCOUNT = ("/api/v1/auth/", "/api/v1/profile", PUBLIC_PAGES)
+AGENT_ME = "/api/v1/me"
+
+
+def agent_may_reach(path: str) -> bool:
+    return path == AGENT_ME or path.startswith((AGENT_API, *AGENT_ACCOUNT))
+
 
 class SanctumTokenAuthentication(BaseAuthentication):
     keyword = "Bearer"
@@ -88,6 +100,13 @@ class SanctumTokenAuthentication(BaseAuthentication):
             from .errors import FamilyAppOnly
 
             raise FamilyAppOnly()
+
+        # The same fence for an agent: no school screen, list or report, and
+        # nothing of the Super Admin's, whatever that view's own checks say.
+        if UserRole.is_agent(user.role) and not agent_may_reach(request.path):
+            from .errors import AgentPortalOnly
+
+            raise AgentPortalOnly()
 
         tokens.touch(token)
         audit.set_actor(user)

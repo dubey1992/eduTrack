@@ -74,6 +74,27 @@ void main() {
     expect(find.text('School name is required'), findsOneWidget);
   });
 
+  testWidgets('the billing cycle is chosen, and sent, from the edit form', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = FakeSchoolRepository(schools: [_school]);
+    await tester.pumpWidget(wrap(fake));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not set'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('school-billing-cycle')));
+    await tester.tap(find.byKey(const Key('school-billing-cycle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Monthly').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(fake.lastUpdateBillingCycle, BillingCycle.monthly);
+  });
+
   testWidgets('submits successfully and closes the dialog', (tester) async {
     final fake = FakeSchoolRepository(schools: [_school]);
     await tester.pumpWidget(wrap(fake));

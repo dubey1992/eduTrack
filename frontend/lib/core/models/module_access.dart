@@ -121,6 +121,8 @@ class ModuleAccess {
       UserRole.busAttendant => row[6],
       // A driver's row is the attendant's: the same person on the same bus.
       UserRole.driver => row[6],
+      // An agent is in no school, and no school module is theirs.
+      UserRole.agent => PermissionLevel.none,
     };
   }
 

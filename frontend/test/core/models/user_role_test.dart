@@ -23,6 +23,7 @@ void main() {
       'ACCOUNTANT',
       'BUS_ATTENDANT',
       'DRIVER',
+      'AGENT',
     ];
 
     expect(UserRole.values.map((role) => role.apiValue), backendRoles);

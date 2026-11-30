@@ -1589,6 +1589,7 @@ def school_resource(school: School, branch_count: int | None = None) -> dict:
         "profile_complete": school_logo.profile_complete(school),
         "status": school.status,
         **school_category(school),
+        "billing_cycle": school.billing_cycle,
         "created_at": timestamp(school.created_at),
     }
 

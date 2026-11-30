@@ -49,9 +49,19 @@ class UserRole(models.TextChoices):
     PARENT = "PARENT"
     STUDENT = "STUDENT"
 
+    # Signs schools up for School365AI and earns commission on their
+    # maintenance payments (docs/agents.md). Belongs to no school, and is
+    # kept out of every school screen and API (school/authentication.py):
+    # an agent's session reaches the Agent Portal's own API and nothing else.
+    AGENT = "AGENT"
+
     @classmethod
     def is_family(cls, role) -> bool:
         return role in FAMILY_ROLES
+
+    @classmethod
+    def is_agent(cls, role) -> bool:
+        return role == cls.AGENT
 
     @classmethod
     def is_crew(cls, role) -> bool:
@@ -77,6 +87,26 @@ class UserRole(models.TextChoices):
 # The Family app's roles (see UserRole.PARENT). Outside the enum, where a
 # tuple is a tuple rather than one more member.
 FAMILY_ROLES = (UserRole.PARENT, UserRole.STUDENT)
+
+class AgentStatus(models.TextChoices):
+    """An agent's account (docs/agents.md, decision 7). Disabled is a pause:
+    no sign-in, but commission keeps being earned and the agent can be
+    switched back on. Deactivated is the end: no sign-in, nothing new earned,
+    and no way back - what was already earned can still be paid out."""
+
+    ACTIVE = "active", "Active"
+    DISABLED = "disabled", "Disabled"
+    DEACTIVATED = "deactivated", "Deactivated"
+
+
+class BillingCycle(models.TextChoices):
+    """How often a school pays School365AI its maintenance (docs/agents.md,
+    decision 1). A label only: it never decides whether a school can use the
+    product (CLAUDE.md rule 4)."""
+
+    MONTHLY = "monthly", "Monthly"
+    ANNUAL = "annual", "Annual"
+
 
 class UserStatus(models.TextChoices):
     ACTIVE = "active"
@@ -610,6 +640,8 @@ class PaymentType(models.TextChoices):
     # The labels are what a receipt prints, so they are part of a document a
     # school files rather than a display detail.
     SETUP_FEE = "setup_fee", "Setup Fee"
+    # For a school that pays maintenance every month (docs/agents.md, AG1).
+    MONTHLY_MAINTENANCE = "monthly_maintenance", "Monthly Maintenance"
     ANNUAL_MAINTENANCE = "annual_maintenance", "Annual Maintenance"
     ADDITIONAL_SERVICE = "additional_service", "Additional Service"
     OTHER = "other", "Other"

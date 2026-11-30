@@ -55,8 +55,8 @@ class AccountInactive(ApiError):
     status_code = status.HTTP_403_FORBIDDEN
     error_code = "ACCOUNT_INACTIVE"
 
-    def __init__(self) -> None:
-        super().__init__("This account has been deactivated. Contact your school administrator.")
+    def __init__(self, message: str = "This account has been deactivated. Contact your school administrator.") -> None:
+        super().__init__(message)
 
 
 class AccountLocked(ApiError):
@@ -1105,3 +1105,22 @@ class OfflinePaymentSettled(ApiError):
 
     status_code = status.HTTP_409_CONFLICT
     error_code = "OFFLINE_PAYMENT_SETTLED"
+
+
+class AgentPortalOnly(ApiError):
+    """An agent's session calling anything but the Agent Portal's own API
+    (docs/agents.md). Kept in one place (school/authentication.py) like the
+    Family app's fence."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    error_code = "AGENT_PORTAL_ONLY"
+
+    def __init__(self) -> None:
+        super().__init__("This account is for the School365AI Agent Portal only.")
+
+
+class AgentDeactivated(ApiError):
+    """A deactivated agent is permanent (docs/agents.md, decision 7)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "AGENT_DEACTIVATED"

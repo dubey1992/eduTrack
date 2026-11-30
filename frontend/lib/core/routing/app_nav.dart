@@ -786,6 +786,38 @@ class AppNav {
     ],
   );
 
+  /// The people who sign schools up, and their commission (docs/agents.md).
+  static const agents = NavGroup(
+    label: 'Agents',
+    icon: Icons.handshake_outlined,
+    items: [
+      NavItem(
+        path: '/agents',
+        label: 'Agents',
+        icon: Icons.handshake_outlined,
+        allowedRoles: {UserRole.superAdmin},
+        pageTitle: 'Agents',
+        pageSubtitle: 'The people who sign schools up, and their commission',
+      ),
+    ],
+  );
+
+  /// An agent's own area - the only one they have.
+  static const agentPortal = NavGroup(
+    label: 'My Commission',
+    icon: Icons.account_balance_wallet_outlined,
+    items: [
+      NavItem(
+        path: '/agent',
+        label: 'Home',
+        icon: Icons.account_balance_wallet_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'Agent Portal',
+        pageSubtitle: 'Your schools, commission and payouts',
+      ),
+    ],
+  );
+
   static const platform = NavGroup(
     label: 'Platform',
     icon: Icons.tune,
@@ -890,6 +922,8 @@ class AppNav {
   static const groups = [
     dashboard,
     platformSchools,
+    agents,
+    agentPortal,
     insights,
     people,
     attendance,

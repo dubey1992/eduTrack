@@ -23,7 +23,12 @@ enum UserRole {
   /// Drives the bus. Bus crew like the attendant - same sign-in, same app -
   /// with a licence record kept beside the employment one
   /// (docs/driver-app.md, D10).
-  driver('DRIVER', 'Driver');
+  driver('DRIVER', 'Driver'),
+
+  /// Signs schools up for School365AI and earns commission on their
+  /// maintenance payments. Belongs to no school; sees only the Agent Portal
+  /// (docs/agents.md).
+  agent('AGENT', 'Agent');
 
   const UserRole(this.apiValue, this.label);
 

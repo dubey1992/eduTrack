@@ -28,8 +28,11 @@ from ..services import AuthService, UserService
 def staff_account(user_id: int) -> User:
     """A staff account by id. A family's account is not one, so it is not
     found here: guardians are looked after on the student
-    (docs/parent-student-app.md)."""
-    return get_object_or_404(User.objects.select_related("school").exclude(role__in=FAMILY_ROLES), pk=user_id)
+    (docs/parent-student-app.md). Nor is an agent's: they are the Agents
+    screen's (docs/agents.md)."""
+    return get_object_or_404(
+        User.objects.select_related("school").exclude(role__in=(*FAMILY_ROLES, UserRole.AGENT)), pk=user_id
+    )
 
 
 @api_view(["GET", "POST"])

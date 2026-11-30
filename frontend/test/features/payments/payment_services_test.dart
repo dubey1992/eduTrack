@@ -144,6 +144,23 @@ void main() {
       expect(find.text('Payment recorded.'), findsOneWidget);
     });
 
+    testWidgets('Monthly Maintenance is offered beside Annual, and saved by its own name', (tester) async {
+      _tall(tester);
+      final fake = FakePaymentRepository();
+      await tester.pumpWidget(wrap(fake, const AddPaymentDialog()));
+      await _open(tester);
+      await _chooseSchool(tester);
+
+      await _tick(tester, 'Monthly Maintenance');
+      await tester.enterText(find.byKey(const Key('amount-monthly_maintenance')), '4000');
+      await tester.tap(find.text('Save Payment'));
+      await tester.pumpAndSettle();
+
+      final sent = fake.createdItems.single;
+      expect(sent.single.service, PaymentType.monthlyMaintenance);
+      expect(sent.single.label, 'Monthly Maintenance');
+    });
+
     testWidgets('nothing ticked is refused before anything is sent', (tester) async {
       _tall(tester);
       final fake = FakePaymentRepository();

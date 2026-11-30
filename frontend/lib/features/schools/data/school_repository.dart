@@ -77,6 +77,7 @@ class SchoolRepository {
     String? longitude,
     required SchoolCategory category,
     DateTime? trialEndsOn,
+    BillingCycle? billingCycle,
     String? adminFirstName,
     String? adminLastName,
     String? adminEmail,
@@ -102,6 +103,7 @@ class SchoolRepository {
         'longitude': longitude,
         'category': category.apiValue,
         'trial_ends_on': _isoDate(trialEndsOn),
+        'billing_cycle': billingCycle?.apiValue,
         // The first School Admin, created in the same save. Left out, only
         // the school is created; no password means a set-password email.
         'admin_first_name': ?adminFirstName,
@@ -136,9 +138,13 @@ class SchoolRepository {
     int? parentSchoolId,
     SchoolCategory? category,
     DateTime? trialEndsOn,
+    // Sent only from the edit form, where "Not set" is a real choice.
+    bool setBillingCycle = false,
+    BillingCycle? billingCycle,
   }) async {
     try {
       return await _api.update(schoolId, {
+        if (setBillingCycle) 'billing_cycle': billingCycle?.apiValue,
         'category': ?category?.apiValue,
         // Only a trial has an end date; the server clears it for the rest.
         if (category == SchoolCategory.trial) 'trial_ends_on': _isoDate(trialEndsOn),

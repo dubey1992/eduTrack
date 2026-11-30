@@ -14,6 +14,7 @@ import 'widgets/coordinates_fields.dart';
 import '../../early_access/data/models/early_access_request.dart';
 import 'widgets/parent_school_field.dart';
 import 'widgets/postal_code_field.dart';
+import 'widgets/billing_cycle_field.dart';
 import 'widgets/school_category_field.dart';
 import 'widgets/timezone_field.dart';
 import 'widgets/working_days_field.dart';
@@ -55,6 +56,7 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
   int? _parentSchoolId;
   // Picked on purpose for every new school (docs/school-categories.md).
   SchoolCategory? _category;
+  BillingCycle? _billingCycle;
   DateTime? _trialEndsOn;
 
   // The school's first School Admin, created in the same save so a new
@@ -137,6 +139,7 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
             longitude: _longitudeController.text.trim().isEmpty ? null : _longitudeController.text.trim(),
             category: _category!,
             trialEndsOn: _category == SchoolCategory.trial ? _trialEndsOn : null,
+            billingCycle: _billingCycle,
             adminFirstName: _createAdmin ? _adminFirstNameController.text.trim() : null,
             adminLastName: _createAdmin ? _adminLastNameController.text.trim() : null,
             adminEmail: _createAdmin && _adminEmailController.text.trim().isNotEmpty
@@ -282,6 +285,12 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
                   onTrialEndsOnChanged: (value) => setState(() => _trialEndsOn = value),
                   categoryError: _serverError('category'),
                   trialEndsOnError: _serverError('trial_ends_on'),
+                ),
+                const SizedBox(height: 10),
+                BillingCycleField(
+                  value: _billingCycle,
+                  onChanged: (value) => setState(() => _billingCycle = value),
+                  errorText: _serverError('billing_cycle'),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(

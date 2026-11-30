@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/user_role.dart';
 import '../../features/maps/presentation/map_cover.dart';
 import '../../features/setup_guide/presentation/setup_guide_screen.dart';
 import '../../features/academic_years/presentation/academic_year_list_screen.dart';
@@ -27,6 +28,8 @@ import '../../features/demo_requests/presentation/demo_request_screen.dart';
 import '../../features/early_access/presentation/early_access_screen.dart';
 import '../../features/offline_fees/presentation/offline_fee_counter_view.dart';
 import '../../features/offline_fees/presentation/offline_payments_screen.dart';
+import '../../features/agents/presentation/agent_home_screen.dart';
+import '../../features/agents/presentation/agents_screen.dart';
 import '../../features/fees/presentation/fee_discounts_screen.dart';
 import '../../features/reports/application/report_link.dart';
 import '../../features/fees/presentation/fee_receipts_screen.dart';
@@ -124,7 +127,16 @@ const _signInPaths = {'/login', '/attendant-login'};
 
 /// Where a signed-in user lands: a bus attendant on their trip, everybody
 /// else on the dashboard.
-String landingPathFor(AuthenticatedUser user) => user.role.isCrew ? '/my-trip' : '/dashboard';
+String landingPathFor(AuthenticatedUser user) => switch (user.role) {
+  UserRole.agent => '/agent',
+  _ when user.role.isCrew => '/my-trip',
+  _ => '/dashboard',
+};
+
+/// The only screens an agent opens: the Agent Portal and their own account.
+/// The API refuses them everything else (docs/agents.md); this keeps them
+/// from landing on a page that could only show an error.
+const agentPaths = {'/agent', '/profile', '/change-password'};
 
 /// Every path this router actually serves.
 ///
@@ -214,6 +226,8 @@ const appRoutePaths = {
   '/student-fees',
   '/fee-receipts',
   '/fee-discounts',
+  '/agents',
+  '/agent',
   '/offline-payments',
   '/my-payslips',
   '/audit-log',
@@ -409,6 +423,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/fee-setup', builder: (context, state) => const FeeSetupScreen()),
           GoRoute(path: '/fee-receipts', builder: (context, state) => const FeeReceiptsScreen()),
           GoRoute(path: '/fee-discounts', builder: (context, state) => const FeeDiscountsScreen()),
+          GoRoute(path: '/agents', builder: (context, state) => const AgentsScreen()),
+          GoRoute(path: '/agent', builder: (context, state) => const AgentHomeScreen()),
           GoRoute(
             path: '/student-fees',
             builder: (context, state) => OfflineAware(
@@ -540,6 +556,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // A user turned away goes to their landing page - unless that is the
       // page turning them away (an attendant whose school has transport
       // switched off), where the screen itself says why.
+      if (user.role == UserRole.agent && !agentPaths.contains(location)) return landing;
+
       final navItem = AppNav.findByPath(location);
       if (navItem != null && !navItem.allows(user) && location != landing) {
         return landing;

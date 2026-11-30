@@ -605,6 +605,47 @@ class OfflineFeePayment(models.Model):
         db_table = 'offline_fee_payments'
 
 
+class Agent(models.Model):
+    """Somebody who signs schools up for School365AI (docs/agents.md). Signs
+    in as `user` (role AGENT): name, email and mobile are that user's. Never
+    deleted - an agent who leaves is deactivated, and their history stays."""
+
+    id = models.BigAutoField(primary_key=True)
+    user = models.OneToOneField('User', models.DO_NOTHING, related_name='agent')
+    code = models.CharField(unique=True, max_length=20)
+    address = models.CharField(max_length=500, blank=True, null=True)
+    joined_on = models.DateField()
+    default_commission_rate = models.DecimalField(max_digits=5, decimal_places=2)
+    status = models.CharField(max_length=20, default='active')
+    notes = models.CharField(max_length=1000, blank=True, null=True)
+    created_by = models.ForeignKey(
+        'User', models.DO_NOTHING, db_column='created_by', blank=True, null=True, related_name='+'
+    )
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'agents'
+
+
+class AgentSettings(models.Model):
+    """The platform's commission rules - one row (docs/agents.md)."""
+
+    id = models.BigAutoField(primary_key=True)
+    commission_hold_days = models.PositiveSmallIntegerField(default=30)
+    payout_minimum = models.DecimalField(max_digits=12, decimal_places=2, default=100)
+    updated_by = models.ForeignKey(
+        'User', models.DO_NOTHING, db_column='updated_by', blank=True, null=True, related_name='+'
+    )
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'agent_settings'
+
+
 class StudentFeeCredit(models.Model):
     """One movement of a student's fee credit (docs/fees.md, F6): money paid
     that nothing is owed against yet. `amount` is signed - released,
@@ -1596,6 +1637,8 @@ class School(models.Model):
     # Demo, trial, live or testing (docs/school-categories.md); a trial
     # carries the day it ends, which only ever warns.
     category = models.CharField(max_length=20, default="live")
+    # monthly | annual, null until the Super Admin sets it (docs/agents.md).
+    billing_cycle = models.CharField(max_length=10, blank=True, null=True)
     trial_ends_on = models.DateField(blank=True, null=True)
     # The setup guide was finished or hidden (docs/onboarding.md, O4).
     setup_guide_closed_at = UtcDateTimeField(blank=True, null=True)

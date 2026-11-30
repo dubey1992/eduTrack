@@ -231,6 +231,10 @@ class AuthService:
             raise Unauthenticated("These credentials do not match our records.")
 
         if not user.is_active():
+            # An agent has no school to ask: it is School365AI that switched
+            # them off (docs/agents.md).
+            if UserRole.is_agent(user.role):
+                raise AccountInactive("This agent account is switched off. Contact School365AI.")
             raise AccountInactive()
 
         if UserRole.is_crew(user.role):
@@ -5948,7 +5952,8 @@ class UserService:
     def visible_to(actor: User, filters: dict):
         # Staff accounts: a family's are the guardians' business, on the
         # student (docs/parent-student-app.md).
-        users = User.objects.select_related("school").exclude(role__in=FAMILY_ROLES)
+        # Agents are the Agents screen's (docs/agents.md), never Admin Users.
+        users = User.objects.select_related("school").exclude(role__in=(*FAMILY_ROLES, UserRole.AGENT))
 
         # Never trust a client-supplied school filter: the scope decides what
         # is reachable and the filter can only narrow within it.

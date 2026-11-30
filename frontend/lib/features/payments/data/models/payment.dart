@@ -1,5 +1,6 @@
 enum PaymentType {
   setupFee('setup_fee', 'Setup Fee'),
+  monthlyMaintenance('monthly_maintenance', 'Monthly Maintenance'),
   annualMaintenance('annual_maintenance', 'Annual Maintenance'),
   additionalService('additional_service', 'Additional Service'),
   other('other', 'Other');
@@ -13,7 +14,7 @@ enum PaymentType {
 
   /// The services a payment form offers as ticks; [other] is the named,
   /// free-text fee and can appear any number of times.
-  static const fixed = [setupFee, annualMaintenance, additionalService];
+  static const fixed = [setupFee, monthlyMaintenance, annualMaintenance, additionalService];
 }
 
 /// One service on a payment, with its own amount. For [PaymentType.other]

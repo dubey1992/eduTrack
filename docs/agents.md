@@ -1,0 +1,243 @@
+# Agents and commission - plan (2026-11-30)
+
+**Status: approved 2026-11-30; AG1 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+Management Module" and the decisions below (2026-11-30). Nothing is built yet.
+
+School365AI signs up schools through agents. The Super Admin creates agents and
+assigns each school to one. Commission is worked out by itself from the school's
+maintenance payments. Agents sign in to their own portal to follow their schools and
+commission and to ask to be paid; the Super Admin approves and pays.
+
+This records commission on money a school has already paid. It never decides whether a
+school can use the product (CLAUDE.md rule 4): the billing cycle added here is a
+label for how often a school pays maintenance, not a subscription.
+
+## Decisions (2026-11-30)
+
+| # | Decision |
+|---|---|
+| 1 | Each school gets a **billing cycle** - monthly or annual - and payments get a new **Monthly Maintenance** type beside Annual Maintenance. |
+| 2 | Commission is on the **maintenance part of what was actually received, tax excluded**. A part payment earns part commission; the rest earns a top-up line when it arrives. |
+| 3 | **Option B:** commission is *pending* for a **holding period** (a platform setting, default 30 days) after the money is received, then becomes *available*. A refund or cancellation inside that time reverses it before it can be asked for. |
+| 4 | The **Super Admin** approves, rejects and pays payout requests. No School Admin ever sees agents or commission. |
+| 5 | **Per currency.** Commission stays in each school's currency; balances, requests and minimums are per currency, never converted. Minimum request: 100 in that currency (INR 100 for Indian schools). |
+| 6 | A **default rate on each agent**, copied to each school assignment and editable there. A change of rate or agent starts a new period; earlier commission keeps its rate. |
+| 7 | **Disabled** = temporary: cannot sign in, keeps earning, can be re-enabled. **Deactivated** = permanent: cannot sign in, earns nothing new; their schools must be moved to another agent first; commission already earned can still be paid. |
+| 8 | **Email** to agents (through the platform mail settings) plus a notice list in the portal; the Super Admin gets a dashboard badge and an email for each new request. |
+
+Also settled: reuse the existing `audit_logs` table (no separate agent audit table);
+PDFs in the existing house style; the portal is web only (no agent phone app).
+
+## How commission is worked out
+
+**Eligible lines.** Only the payment's Monthly Maintenance and Annual Maintenance
+items. Setup Fee, Additional Service (SMS and WhatsApp usage included) and Other never
+earn.
+
+**Who earns it.** The agent whose assignment covers the moment the payment was
+*recorded* (its `created_at`, not its payment date): on or after the start, before the
+end if there is one. Payments recorded before an agent's start earn them nothing, and
+a later change of agent never moves commission.
+
+**How much.**
+
+```
+received share = amount received x (eligible items / payment total)   - tax falls out
+commission     = received share x rate%                                 - 2 decimals, half up
+```
+
+Example: a school owes INR 59,000 (Annual Maintenance 50,000 + GST 9,000) and pays
+INR 29,500. At 10% the agent earns 10% x 29,500 x 50,000/59,000 = **INR 2,500.00**.
+When the school pays the other 29,500, a second line of INR 2,500.00 is added.
+
+**Once only.** A commission line belongs to one payment and one received amount; the
+database refuses a second line for the same payment and the same running total
+received. Recording the same payment twice in the app is already blocked by the
+payment screens.
+
+**Changes to the payment.**
+- More received: a top-up line.
+- Less received, cancelled or refunded: a **reversal** line (a minus amount) against
+  the earlier lines. Pending lines are reversed straight away; if commission was
+  already requested or paid, the reversal is held against the agent's next available
+  balance - nothing is ever deleted.
+- Rate or agent changed later: earlier lines are untouched.
+
+**Billing cycle.** Each line records the school's billing cycle at the time, and the
+portal and reports group by month (monthly schools) or year (annual schools). A
+monthly school's annual-maintenance payment, or the reverse, still earns - it is money
+for maintenance - but is shown with a warning on the Super Admin's screen so a wrong
+cycle or type gets noticed.
+
+## Statuses
+
+**Commission line:** `pending` -> `available` (holding period over, done by the daily
+cron) -> `requested` (reserved by a payout request) -> `paid`; or `reversed`. A
+rejected or cancelled request puts its lines back to `available`.
+
+**Payout request:** `requested` -> `approved` -> `paid`; `requested` -> `rejected`
+(reason required); `requested` -> `cancelled` (by the agent, before approval).
+
+**Agent:** `active`, `disabled`, `deactivated` (decision 7).
+
+## How a payout request reserves money (no double spend)
+
+In one database transaction, with the agent's row locked:
+
+1. Add up the agent's `available` lines in that currency.
+2. Refuse below the minimum (100) or above the balance.
+3. Take available lines oldest first until the amount is covered. If the last line is
+   bigger than what is left, split it: the requested part goes with the request, the
+   rest stays available as a new line linked to the original.
+4. Mark the taken lines `requested`, linked to the new request, and record the
+   balance at that moment.
+
+Two requests at the same instant queue on the lock, so the second sees the smaller
+balance. Approve, reject and mark paid each lock the request row and check its status,
+so a double click or two Super Admins never approve or pay twice.
+
+## Database (Laravel migrations; Python models)
+
+- **schools** - `billing_cycle` (`monthly` | `annual`, null until set).
+- **payment items** - new service value `monthly_maintenance` (labels on receipts).
+- **agents** - `user_id` (the sign-in), `code` (`AG-0001`), name, email (unique), mobile,
+  address, joined_on, default_commission_rate DECIMAL(5,2), status, notes,
+  created_by, timestamps.
+- **agent_school_assignments** - agent_id, school_id, commission_rate DECIMAL(5,2),
+  starts_at, ends_at (null = current), created_by, end_reason, timestamps. The service
+  keeps one open assignment per school under a lock on the school row (PostgreSQL and
+  MySQL both run it; no engine-only partial index).
+- **agent_commissions** - agent_id, school_id, payment_id, assignment_id, kind (`earned`
+  | `reversal`), billing_cycle, payment_type, received_total (the running total it was
+  worked from), base_amount, rate, amount, currency_code, status, available_on,
+  payout_request_id, split_from_id, timestamps. Unique (payment_id, kind,
+  received_total). Indexes on (agent_id, status, currency_code), school_id, payment_id.
+- **agent_payout_requests** - code (`PR-000001`), agent_id, amount, currency_code,
+  balance_at_request, remarks, status, decided_by, decided_at, rejection_reason,
+  paid_at, payment_mode, payment_reference, paid_by, timestamps.
+- **platform setting** - `agent_commission_hold_days` (default 30) and
+  `agent_payout_minimum` (default 100), on the Super Admin's settings.
+- **users** - new role `AGENT` (no school).
+
+All money DECIMAL(12,2) with a currency code. Every agent, assignment, rate, status,
+commission, reversal and payout event is written to `audit_logs`.
+
+## API
+
+Super Admin (`/api/v1/...`):
+
+- `GET/POST /agents`, `GET/PATCH /agents/{id}`, `POST /agents/{id}/status`
+- `GET /agents/{id}/schools`, `POST /schools/{id}/agent` (assign or change, with start,
+  rate), `POST /schools/{id}/agent/end`, `GET /schools/{id}/agent/history`
+- `GET /agent-commissions` (all agents; filters agent, school, status, cycle, dates)
+- `GET /agent-payouts`, `POST /agent-payouts/{id}/approve|reject|pay`
+- `GET /agents/dashboard` (the Super Admin's cards)
+- Reports: `GET /reports/agent-commission?...&format=pdf|csv`
+- Settings: hold days and minimum
+
+Agent (identity always from the signed-in user, never from the request):
+
+- `GET /agent/me`, `GET /agent/dashboard`, `GET /agent/schools`,
+  `GET /agent/schools/{id}` (404 unless it is, or was, theirs)
+- `GET /agent/commissions`, `GET /agent/reports/{kind}?format=pdf|csv`,
+  `GET /agent/statement?from=&to=` (PDF)
+- `GET/POST /agent/payouts`, `POST /agent/payouts/{id}/cancel`
+- `GET /agent/notices`
+
+Lists paginated; filters and sorting on the server.
+
+## Screens
+
+**Super Admin** - a new **Agents** area:
+- Agents list (search, status) and agent page: details, schools with their rates,
+  commission by status, payout history; create, edit, disable, re-enable, deactivate.
+- A school's page gets an **Agent** card (agent, rate, since, history; assign / change /
+  end) and a **Billing cycle** field. The Payments screen gets the Monthly Maintenance
+  tick.
+- **Payout requests**: queue with balance shown, approve / reject (reason) / mark paid
+  (mode, reference, date), each with a confirm dialog.
+- **Dashboard cards**: agents (active / disabled / deactivated), schools assigned,
+  commission generated, available, requests waiting, approved, paid.
+- Commission report across agents (PDF / CSV), settings for hold days and minimum.
+
+**Agent portal** - signing in as an agent opens only this:
+- Dashboard: assigned schools, earned, available, pending, requested, paid (per
+  currency), with date / school / cycle / status filters.
+- My schools and a school's commission history.
+- Summary by month and by year.
+- Reports: school-wise, monthly, annual, date range, pending, available, requested,
+  approved, paid, payout history, consolidated statement - PDF and CSV.
+- Request payout (shows the available balance and minimum, refuses above or below),
+  my requests with status and rejection reasons, cancel before approval.
+- Notices and profile.
+
+## Who can do what
+
+| | Super Admin | Agent | Anyone in a school |
+|---|---|---|---|
+| Create / edit / change status of agents | yes | no | no |
+| Assign schools, set rates | yes | no | no |
+| See all commission | yes | own only | no |
+| Request payout | no | own | no |
+| Approve / reject / pay | yes | no (not even own) | no |
+| Settings | yes | no | no |
+
+An agent is blocked from every school endpoint (a new role in no school), and every
+agent endpoint filters by the signed-in agent - another agent's school, commission or
+request answers 404. Disabled and deactivated agents cannot sign in, and their
+sessions end when the status changes.
+
+## Notifications (sent once per event)
+
+Agent: school assigned, commission available, request received, approved, rejected
+(with reason), paid, account disabled / deactivated. Super Admin: new payout request.
+Email through the platform mail settings, queued like the other emails; each send is
+keyed by event and record so a retry never sends twice.
+
+## As built - AG1
+
+- Super Admin: **Agents** area (list with search and status filter, add / edit, disable,
+  switch back on, deactivate - each with an optional reason), the **commission rules**
+  line (hold days, smallest payout) with Edit, a **Billing cycle** field on Add / Edit
+  School and the school page, and **Monthly Maintenance** among the payment services.
+- Agent: signs in with the normal sign-in and lands on **/agent** (their details for
+  now); every other screen sends them back there, and the API refuses an agent's
+  session anything outside `/agent/`, their account and the public pages
+  (`AGENT_PORTAL_ONLY`).
+- Disabling or deactivating ends the agent's sessions at once; sign-in then says
+  "This agent account is switched off. Contact School365AI."
+- Agents never appear in, and cannot be edited through, Admin Users.
+- Still to come in AG2: deactivating will require the agent's schools to be moved first.
+
+## Phases
+
+| Phase | What | Size |
+|---|---|---|
+| **AG1** | Agent role and sign-in, agents screen (create, edit, statuses), billing cycle on schools, Monthly Maintenance payment type, settings, audit | M |
+| **AG2** | Assignments with rates and history; commission worked out from payments (record, edit, cancel), top-ups and reversals, daily cron making lines available | L |
+| **AG3** | Agent portal: dashboard, schools, commission history, monthly / annual summaries | M |
+| **AG4** | Reports and the consolidated statement, PDF and CSV, for agents and the Super Admin | M |
+| **AG5** | Payout requests with reservation and splitting; Super Admin approval panel; dashboard cards | M |
+| **AG6** | Notifications (email + portal notices) | S |
+| **AG7** | Full security pass (ALLOW / DENY on every endpoint, IDOR, concurrency), browser trial, docs, deploy | S |
+
+After each phase: backend and Flutter tests, analyze, a run in the browser, and a
+short report. Each deploy waits for your go-ahead.
+
+## Tests (beyond the usual ALLOW / DENY per endpoint)
+
+The brief's 23 scenarios, among them: setup fee, additional service and SMS / WhatsApp
+never earn; payments recorded before the assignment earn nothing; a payment earns once;
+reassignment moves nothing; part payment and top-up; cancellation and refund reverse
+(before and after payout); lines become available only after the holding period;
+requests below the minimum or above the balance are refused; two requests at once
+cannot reserve the same money (a real concurrency test); a rejected request frees its
+money; only approved requests can be paid; a payout cannot be paid twice; an agent
+cannot see another agent's data or approve their own request; disabled agents cannot
+sign in; PDFs carry the right figures.
+
+## Not in this plan
+
+Paying agents through a bank or UPI gateway (payouts are recorded, not sent), tax
+deducted at source on commission, agent sub-agents, and an agent phone app. Any of
+these can be planned later.

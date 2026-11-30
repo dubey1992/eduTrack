@@ -19,6 +19,7 @@ from django.urls import path
 from school.security import robots
 
 from school.views import (
+    agents,
     absence_notes,
     academic_config,
     analytics,
@@ -350,6 +351,11 @@ urlpatterns = [
     # The fee books' date lock (docs/dashboard.md, D3).
     path("api/v1/fees/lock", fees.books_lock),
     # Step F3 "Collection & receipts".
+    path("api/v1/agents", agents.agents),
+    path("api/v1/agents/<int:agent_id>", agents.agent),
+    path("api/v1/agents/<int:agent_id>/status", agents.agent_status),
+    path("api/v1/agent-settings", agents.agent_settings),
+    path("api/v1/agent/me", agents.me),
     path("api/v1/fees/offline-payments", fees.offline_payments),
     path("api/v1/fees/offline-payments/<int:payment_id>/settle", fees.offline_payment_settle),
     path("api/v1/fees/receipts", fees.receipts),

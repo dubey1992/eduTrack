@@ -125,6 +125,7 @@ class FakeSchoolRepository implements SchoolRepository {
     String? longitude,
     required SchoolCategory category,
     DateTime? trialEndsOn,
+    BillingCycle? billingCycle,
     String? adminFirstName,
     String? adminLastName,
     String? adminEmail,
@@ -160,6 +161,8 @@ class FakeSchoolRepository implements SchoolRepository {
     return school;
   }
 
+  BillingCycle? lastUpdateBillingCycle;
+
   @override
   Future<School> update(
     int schoolId, {
@@ -181,8 +184,11 @@ class FakeSchoolRepository implements SchoolRepository {
     int? parentSchoolId,
     SchoolCategory? category,
     DateTime? trialEndsOn,
+    bool setBillingCycle = false,
+    BillingCycle? billingCycle,
   }) async {
     lastUpdateCategory = category;
+    lastUpdateBillingCycle = setBillingCycle ? billingCycle : lastUpdateBillingCycle;
     if (failUpdateWith != null) throw failUpdateWith!;
 
     final index = _schools.indexWhere((s) => s.id == schoolId);
