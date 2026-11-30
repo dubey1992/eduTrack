@@ -9,6 +9,8 @@ import 'package:edutrack_app/features/agent_portal/data/portal_repository.dart';
 import 'package:edutrack_app/features/agents/data/agent.dart';
 import 'package:edutrack_app/features/agents/data/agents_repository.dart';
 import 'package:edutrack_app/features/agents/data/commission.dart';
+import 'package:edutrack_app/features/agents/data/payout.dart';
+import 'package:edutrack_app/features/agents/presentation/payout_requests_screen.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/report_list.dart';
 import 'package:edutrack_app/features/agents/presentation/agent_detail_screen.dart';
 import 'package:edutrack_app/features/agents/presentation/school_agent_card.dart';
@@ -26,7 +28,7 @@ import '../../support/fake_auth_repository.dart';
 import '../../support/fake_dashboard_repository.dart';
 import '../../support/in_memory_key_value_store.dart';
 import '../../support/session_users.dart';
-import '../agent_portal/portal_test.dart' show FakePortalRepository;
+import '../agent_portal/portal_test.dart' show FakePortalRepository, payoutFixture;
 
 /// Agents, phase AG1 (docs/agents.md): the Super Admin's list and forms, the
 /// commission rules, and an agent who lands on their own portal and nowhere
@@ -106,6 +108,57 @@ class FakeAgentsRepository implements AgentsRepository {
   Future<Agent> get(int id) async => agents.firstWhere((agent) => agent.id == id);
 
   final reportsAsked = <String>[];
+  List<PayoutRequest> payoutsValue = [];
+  final decisions = <String>[];
+
+  @override
+  Future<PaginatedResponse<PayoutRequest>> payouts({PayoutStatus? status, int page = 1, int perPage = 20}) async {
+    final shown = [
+      for (final p in payoutsValue)
+        if (status == null || p.status == status) p,
+    ];
+    return PaginatedResponse(items: shown, currentPage: 1, lastPage: 1, total: shown.length, perPage: perPage);
+  }
+
+  @override
+  Future<PayoutRequest> payout(int id) async => payoutsValue.firstWhere((p) => p.id == id);
+
+  @override
+  Future<PayoutRequest> approvePayout(int id) async {
+    decisions.add('approve:$id');
+    return payoutFixture(id: id, status: PayoutStatus.approved);
+  }
+
+  @override
+  Future<PayoutRequest> rejectPayout(int id, {required String reason}) async {
+    decisions.add('reject:$id:$reason');
+    return payoutFixture(id: id, status: PayoutStatus.rejected);
+  }
+
+  @override
+  Future<PayoutRequest> payPayout(
+    int id, {
+    required String paidOn,
+    required String mode,
+    required String reference,
+  }) async {
+    decisions.add('pay:$id:$mode:$reference');
+    return payoutFixture(id: id, status: PayoutStatus.paid);
+  }
+
+  @override
+  Future<AgentsDashboard> dashboard() async => const AgentsDashboard(
+    agents: 2,
+    active: 1,
+    disabled: 1,
+    deactivated: 0,
+    schoolsAssigned: 3,
+    commission: [],
+    requests: 4,
+    waiting: 1,
+    approved: 1,
+    paid: 2,
+  );
 
   @override
   Future<List<int>> agentReport(int agentId, String kind, String format) async {
@@ -450,6 +503,74 @@ void main() {
       expect(repository.settingsValue.commissionHoldDays, 15);
       expect(find.textContaining('held 15 days'), findsOneWidget);
       expect(find.text('Commission rules saved.'), findsOneWidget);
+    });
+  });
+
+  group('payout requests', () {
+    testWidgets('a waiting request is approved after asking', (tester) async {
+      repository.payoutsValue = [payoutFixture()];
+      await pump(tester, const PayoutRequestsScreen());
+
+      expect(find.textContaining('PR-000001'), findsOneWidget);
+      expect(find.textContaining('available now'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('payout-approve-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Approve').last);
+      await tester.pumpAndSettle();
+
+      expect(repository.decisions, ['approve:1']);
+      expect(find.text('PR-000001 approved.'), findsOneWidget);
+    });
+
+    testWidgets('rejecting needs a reason', (tester) async {
+      repository.payoutsValue = [payoutFixture()];
+      await pump(tester, const PayoutRequestsScreen());
+
+      await tester.tap(find.byKey(const Key('payout-reject-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('payout-reject-save')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Say why'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('payout-reject-reason')), 'Bank details missing');
+      await tester.tap(find.byKey(const Key('payout-reject-save')));
+      await tester.pumpAndSettle();
+
+      expect(repository.decisions, ['reject:1:Bank details missing']);
+    });
+
+    testWidgets('an approved request is recorded paid with its reference', (tester) async {
+      repository.payoutsValue = [payoutFixture(status: PayoutStatus.approved)];
+      await pump(tester, const PayoutRequestsScreen());
+
+      await tester.tap(find.text('Approved').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('payout-pay-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('payout-pay-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the reference'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('payout-reference')), 'UTR-88121');
+      await tester.tap(find.byKey(const Key('payout-pay-save')));
+      await tester.pumpAndSettle();
+
+      expect(repository.decisions, ['pay:1:bank_transfer:UTR-88121']);
+      expect(find.text('PR-000001 recorded as paid.'), findsOneWidget);
+    });
+
+    testWidgets('nothing waiting says so', (tester) async {
+      await pump(tester, const PayoutRequestsScreen());
+
+      expect(find.text('No request is waiting for a decision.'), findsOneWidget);
+    });
+
+    testWidgets('the Agents screen carries the dashboard cards', (tester) async {
+      await pump(tester, const AgentsScreen());
+
+      expect(find.textContaining('1 active · 1 disabled'), findsOneWidget);
+      expect(find.text('1 waiting'), findsOneWidget);
+      expect(find.text('Schools assigned'), findsOneWidget);
     });
   });
 

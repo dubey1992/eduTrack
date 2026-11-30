@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/paginated_response.dart';
 import '../data/agent.dart';
 import '../data/commission.dart';
+import '../data/payout.dart';
 import '../data/agents_repository.dart';
 
 typedef AgentsQuery = ({String search, AgentStatus? status, int page, int perPage});
@@ -49,6 +50,11 @@ final agentCommissionsProvider = FutureProvider.autoDispose.family<PaginatedResp
 
 final agentCommissionSummaryProvider = FutureProvider.autoDispose.family<List<CommissionTotals>, int>(
   (ref, agentId) => ref.watch(agentsRepositoryProvider).commissionSummary(agentId),
+);
+
+/// The Super Admin's cards: agents, schools, commission, payout requests.
+final agentsDashboardProvider = FutureProvider.autoDispose<AgentsDashboard>(
+  (ref) => ref.watch(agentsRepositoryProvider).dashboard(),
 );
 
 /// The signed-in agent's own record (the Agent Portal).

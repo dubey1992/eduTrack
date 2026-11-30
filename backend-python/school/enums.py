@@ -115,6 +115,16 @@ class AgentCommissionStatus(models.TextChoices):
     PAID = "paid", "Paid"
 
 
+class PayoutStatus(models.TextChoices):
+    """An agent's payout request (docs/agents.md, AG5)."""
+
+    REQUESTED = "requested", "Requested"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+    PAID = "paid", "Paid"
+    CANCELLED = "cancelled", "Cancelled"
+
+
 class BillingCycle(models.TextChoices):
     """How often a school pays School365AI its maintenance (docs/agents.md,
     decision 1). A label only: it never decides whether a school can use the

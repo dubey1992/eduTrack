@@ -351,6 +351,7 @@ urlpatterns = [
     # The fee books' date lock (docs/dashboard.md, D3).
     path("api/v1/fees/lock", fees.books_lock),
     # Step F3 "Collection & receipts".
+    path("api/v1/agents/dashboard", agents.agents_dashboard),
     path("api/v1/agents", agents.agents),
     path("api/v1/agents/<int:agent_id>", agents.agent),
     path("api/v1/agents/<int:agent_id>/status", agents.agent_status),
@@ -369,6 +370,12 @@ urlpatterns = [
     path("api/v1/agent/reports/<slug:kind>", agents.my_report),
     path("api/v1/agents/<int:agent_id>/reports/<slug:kind>", agents.agent_report),
     path("api/v1/agent-commission-report", agents.all_agents_report),
+    path("api/v1/agent/payouts", agents.my_payouts),
+    path("api/v1/agent/payouts/<int:payout_id>", agents.my_payout),
+    path("api/v1/agent/payouts/<int:payout_id>/cancel", agents.my_payout_cancel),
+    path("api/v1/agent-payouts", agents.payouts),
+    path("api/v1/agent-payouts/<int:payout_id>", agents.payout),
+    path("api/v1/agent-payouts/<int:payout_id>/<slug:action>", agents.payout_decide),
     path("api/v1/fees/offline-payments", fees.offline_payments),
     path("api/v1/fees/offline-payments/<int:payment_id>/settle", fees.offline_payment_settle),
     path("api/v1/fees/receipts", fees.receipts),

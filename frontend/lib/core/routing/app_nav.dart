@@ -799,6 +799,14 @@ class AppNav {
         pageTitle: 'Agents',
         pageSubtitle: 'The people who sign schools up, and their commission',
       ),
+      NavItem(
+        path: '/agent-payouts',
+        label: 'Payout requests',
+        icon: Icons.payments_outlined,
+        allowedRoles: {UserRole.superAdmin},
+        pageTitle: 'Payout requests',
+        pageSubtitle: 'Agents asking to be paid: approve, reject, record paid',
+      ),
     ],
   );
 
@@ -838,6 +846,14 @@ class AppNav {
         allowedRoles: {UserRole.agent},
         pageTitle: 'Summary',
         pageSubtitle: 'Your commission by month and by year',
+      ),
+      NavItem(
+        path: '/agent/payouts',
+        label: 'Payouts',
+        icon: Icons.payments_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'Payouts',
+        pageSubtitle: 'Ask to be paid, and follow your requests',
       ),
       NavItem(
         path: '/agent/reports',

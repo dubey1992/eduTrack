@@ -15,8 +15,10 @@ Kinds for one agent (the agent's own, or any agent's for the Super Admin):
 - pending / available / requested / paid   the lines in that status
 - statement     the consolidated statement (PDF), or its lines (CSV)
 
-The approved-payouts report and the payout history arrive with the payout
-requests (AG5). Across agents, the Super Admin's commission report has one
+- approved      the lines in payout requests approved and not yet paid (AG5)
+- payouts       the payout history: every request and what became of it (AG5)
+
+Across agents, the Super Admin's commission report has one
 row per agent and currency.
 
 Amounts are never added across currencies (CLAUDE.md rule 5).
@@ -38,7 +40,10 @@ from ..models import Agent, AgentCommission
 from . import portal
 from .commission import ZERO, cents
 
-KINDS = ("school-wise", "monthly", "annual", "date-range", "pending", "available", "requested", "paid", "statement")
+KINDS = (
+    "school-wise", "monthly", "annual", "date-range", "pending", "available", "requested", "approved", "paid",
+    "payouts", "statement",
+)
 STATUS_KINDS = ("pending", "available", "requested", "paid")
 FORMATS = ("pdf", "csv")
 
@@ -50,7 +55,9 @@ TITLES = {
     "pending": "Pending commission",
     "available": "Available commission",
     "requested": "Requested commission",
+    "approved": "Approved commission",
     "paid": "Paid commission",
+    "payouts": "Payout history",
     "statement": "Commission statement",
     "all-agents": "Commission by agent",
 }
@@ -62,7 +69,8 @@ STATUS_COLUMNS = ("Earned", "Pending", "Available", "Requested", "Paid")
 WIDTHS = {
     "School": "200", "Name": "170", "For": "120", "Earned on": "70", "Paid on": "70", "Rate": "55",
     "Eligible amount": "105", "Commission": "100", "Status": "65", "Available from": "80", "Agent": "70",
-    "Lines": "45", "Schools": "55", "Month": "120", "Year": "80",
+    "Lines": "45", "Schools": "55", "Month": "120", "Year": "80", "Request": "80", "Asked on": "70",
+    "Decided on": "70", "Paid by": "90", "Reference": "110",
 }
 
 CLOSING = ["Amounts in different currencies are never added together. Issued electronically by School365AI and "
@@ -215,10 +223,57 @@ def build(kind: str, agent: Agent, filters: dict) -> Report:
                       [("Month" if kind == "monthly" else "Year", False), *[(c, True) for c in STATUS_COLUMNS]],
                       rows, by_currency_tiles(lines))
 
+    if kind == "approved":
+        from ..enums import PayoutStatus
+
+        approved = portal.lines_of(agent, {k: v for k, v in filters.items() if k != "status"}, with_status=False)             .filter(payout_request__status=PayoutStatus.APPROVED)
+        return Report(kind, TITLES[kind], period, LINE_COLUMNS, line_rows(approved), by_currency_tiles(approved),
+                      note="Commission in payout requests School365AI has approved and is about to pay.")
+
+    if kind == "payouts":
+        rows = payout_rows(agent, filters)
+        return Report(kind, TITLES[kind], period, PAYOUT_COLUMNS, rows)
+
     # date-range, the four statuses, and the statement's lines.
     return Report(kind, TITLES[kind], period, LINE_COLUMNS, line_rows(lines), by_currency_tiles(lines),
                   note="Eligible amount: the maintenance received that the commission was worked from - setup "
                        "fees, tax and other services never earn commission.")
+
+
+PAYOUT_COLUMNS = [
+    ("Request", False), ("Asked on", False), ("Amount", True), ("Status", False), ("Decided on", False),
+    ("Paid on", False), ("Paid by", False), ("Reference", False), ("Reason", False),
+]
+
+
+def payout_rows(agent: Agent, filters: dict) -> list[list[str]]:
+    from ..enums import PayoutStatus
+    from ..models import AgentPayoutRequest
+
+    rows = AgentPayoutRequest.objects.filter(agent_id=agent.id)
+    if "from" in filters:
+        rows = rows.filter(created_at__gte=portal.start_of(filters["from"]))
+    if "to" in filters:
+        rows = rows.filter(created_at__lt=portal.start_of(filters["to"] + dt.timedelta(days=1)))
+
+    modes = {"cash": "Cash", "bank_transfer": "Bank Transfer", "upi": "UPI", "cheque": "Cheque",
+             "online": "Online Transfer"}
+    zone = portal.platform_zone()
+
+    return [
+        [
+            payout.code,
+            dates.us(payout.created_at.astimezone(zone).date()),
+            cash(payout.amount, payout.currency_code),
+            PayoutStatus(payout.status).label,
+            dates.us(payout.decided_at.astimezone(zone).date()) if payout.decided_at else "-",
+            dates.us(payout.paid_on) if payout.paid_on else "-",
+            modes.get(payout.payment_mode or "", "-"),
+            payout.payment_reference or "-",
+            payout.rejection_reason or "-",
+        ]
+        for payout in rows.order_by("created_at", "id")
+    ]
 
 
 def summary_label(period: str) -> str:
@@ -338,7 +393,7 @@ def statement_html(agent: Agent, filters: dict) -> str:
     schools = build("school-wise", agent, filters)
     lines = build("statement", agent, filters)
     figures = portal.totals(portal.lines_of(agent, filters, with_status=False))
-    payout_rows = [
+    payout_totals = [
         [e(code), e(cash(values["requested"], code)), e(cash(values["paid"], code)),
          e(cash(values["available"], code))]
         for code, values in figures.items()
@@ -361,8 +416,11 @@ def statement_html(agent: Agent, filters: dict) -> str:
     <div class="note">{e(lines.note)}</div>
     {pdf_design.section("Payouts")}
     {pdf_design.table([("Currency", None, False), ("Requested", None, True), ("Paid", None, True),
-                       ("Still available to request", None, True)], payout_rows,
+                       ("Still available to request", None, True)], payout_totals,
                       empty="Nothing earned in this period yet.")}
+    {pdf_design.spacer(8)}
+    {pdf_design.table(pdf_columns(PAYOUT_COLUMNS), [[e(c) for c in row] for row in payout_rows(agent, filters)],
+                      empty="No payout requests in this period.")}
     {pdf_design.closing(CLOSING)}
 """
     return pdf_design.page(f"Commission statement {agent.code}", body,

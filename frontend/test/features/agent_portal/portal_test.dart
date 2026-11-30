@@ -5,7 +5,9 @@ import 'package:edutrack_app/features/agent_portal/data/portal_models.dart';
 import 'package:edutrack_app/features/agent_portal/data/portal_repository.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/portal_screens.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/report_list.dart';
+import 'package:edutrack_app/features/agent_portal/presentation/portal_payouts_screen.dart';
 import 'package:edutrack_app/features/agents/data/commission.dart';
+import 'package:edutrack_app/features/agents/data/payout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +42,26 @@ OwnSchool ownSchool({int id = 7, bool current = true, Map<String, double> earned
   earned: earned,
 );
 
+PayoutRequest payoutFixture({
+  int id = 1,
+  PayoutStatus status = PayoutStatus.requested,
+  double amount = 3000,
+  String? rejectionReason,
+}) => PayoutRequest(
+  id: id,
+  code: 'PR-00000$id',
+  agentId: 1,
+  agentCode: 'AG-0001',
+  agentName: 'Ravi Sharma',
+  amount: amount,
+  currencyCode: 'INR',
+  balanceAtRequest: 5000,
+  status: status,
+  requestedAt: DateTime(2026, 11, 30, 10),
+  rejectionReason: rejectionReason,
+  availableNow: 2000,
+);
+
 class FakePortalRepository implements PortalRepository {
   PortalDashboard dashboardValue = const PortalDashboard(
     schoolsCount: 1,
@@ -65,6 +87,38 @@ class FakePortalRepository implements PortalRepository {
   final lineFilters = <PortalFilters>[];
   final summaryPeriods = <String>[];
   final reportsAsked = <(String, String, PortalFilters)>[];
+  Map<String, double> availableValue = {'INR': 5000};
+  List<PayoutRequest> payoutsValue = [];
+  ({String currency, String amount, String? remarks})? lastAsked;
+  int? lastCancelled;
+  Failure? failRequestWith;
+
+  @override
+  Future<PayoutsPage> payouts({int page = 1, int perPage = 20}) async => PayoutsPage(
+    page: PaginatedResponse(
+      items: payoutsValue,
+      currentPage: 1,
+      lastPage: 1,
+      total: payoutsValue.length,
+      perPage: perPage,
+    ),
+    available: availableValue,
+    minimum: 100,
+  );
+
+  @override
+  Future<PayoutRequest> requestPayout({required String currencyCode, required String amount, String? remarks}) async {
+    if (failRequestWith != null) throw failRequestWith!;
+    lastAsked = (currency: currencyCode, amount: amount, remarks: remarks);
+    return payoutFixture(amount: double.parse(amount));
+  }
+
+  @override
+  Future<PayoutRequest> cancelPayout(int id) async {
+    lastCancelled = id;
+    return payoutFixture(id: id, status: PayoutStatus.cancelled);
+  }
+
   Failure? failReportWith;
 
   @override
@@ -307,6 +361,83 @@ void main() {
 
       expect(saved, isEmpty);
       expect(find.text('Something went wrong on our side.'), findsOneWidget);
+    });
+  });
+
+  group('payouts', () {
+    testWidgets('asks for what is available, checked before it is sent', (tester) async {
+      await pump(tester, const PortalPayoutsScreen());
+
+      expect(find.textContaining('5,000.00'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('payout-request-INR')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('payout-amount')), '50');
+      await tester.tap(find.byKey(const Key('payout-save')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('At least'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('payout-amount')), '6000');
+      await tester.tap(find.byKey(const Key('payout-save')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('what you have available'), findsOneWidget);
+      expect(repository.lastAsked, isNull);
+
+      await tester.enterText(find.byKey(const Key('payout-amount')), '3000');
+      await tester.enterText(find.byKey(const Key('payout-remarks')), 'For November');
+      await tester.tap(find.byKey(const Key('payout-save')));
+      await tester.pumpAndSettle();
+
+      expect(repository.lastAsked, (currency: 'INR', amount: '3000.00', remarks: 'For November'));
+      expect(find.textContaining('(PR-000001)'), findsOneWidget);
+    });
+
+    testWidgets("the server's refusal shows in the dialog", (tester) async {
+      repository.failRequestWith = const Failure(
+        code: 'VALIDATION_ERROR',
+        message: 'The given data was invalid.',
+        details: {
+          'errors': {
+            'amount': ['You have INR 2,000.00 available to ask for.'],
+          },
+        },
+      );
+      await pump(tester, const PortalPayoutsScreen());
+      await tester.tap(find.byKey(const Key('payout-request-INR')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('payout-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('You have INR 2,000.00 available to ask for.'), findsOneWidget);
+    });
+
+    testWidgets('below the minimum there is nothing to ask for yet', (tester) async {
+      repository.availableValue = {'INR': 60};
+      await pump(tester, const PortalPayoutsScreen());
+
+      final button = tester.widget<FilledButton>(find.byKey(const Key('payout-request-INR')));
+      expect(button.onPressed, isNull);
+      expect(find.textContaining('You can ask once you have'), findsOneWidget);
+    });
+
+    testWidgets('their requests with where each stands; an undecided one can be cancelled', (tester) async {
+      repository.payoutsValue = [
+        payoutFixture(),
+        payoutFixture(id: 2, status: PayoutStatus.rejected, rejectionReason: 'Bank details missing'),
+      ];
+      await pump(tester, const PortalPayoutsScreen());
+
+      expect(find.text('Waiting'), findsOneWidget);
+      expect(find.textContaining('Reason: Bank details missing'), findsOneWidget);
+      expect(find.byKey(const Key('payout-cancel-2')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('payout-cancel-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel request'));
+      await tester.pumpAndSettle();
+
+      expect(repository.lastCancelled, 1);
+      expect(find.text('PR-000001 cancelled.'), findsOneWidget);
     });
   });
 

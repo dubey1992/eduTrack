@@ -13,6 +13,9 @@ school/authentication.py):
 - GET agent/dashboard, agent/schools, agent/schools/{id}, agent/commissions,
   agent/summary (AG3)
 - GET agent/reports/{kind}, agents/{id}/reports/{kind}, agent-commission-report (AG4)
+- GET/POST agent/payouts, GET agent/payouts/{id}, POST agent/payouts/{id}/cancel;
+  GET agent-payouts, GET agent-payouts/{id}, POST agent-payouts/{id}/approve|reject|pay,
+  GET agents/dashboard (AG5)
 """
 
 from __future__ import annotations
@@ -363,3 +366,153 @@ def all_agents_report(request) -> HttpResponse:
         return reports.as_csv(report, "all-agents")
 
     return pdf_file(reports.as_pdf(report, None, "all-agents"), reports.file_name(report, "all-agents", "pdf"))
+
+
+# -- payout requests (AG5) -----------------------------------------------------
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def my_payouts(request) -> Response:
+    """The agent's own requests, newest first, with what they may ask for;
+    POST asks for one."""
+    from ..agents.payouts import PayoutService, available_by_currency
+    from ..agents.requests import PayoutRequestForm
+    from ..agents.resources import payout_resource
+
+    agent = signed_in_agent(request)
+
+    if request.method == "POST":
+        form = PayoutRequestForm(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        payout = PayoutService.request(agent, data["currency_code"], data["amount"], data.get("remarks"))
+
+        return Response(payout_resource(payout, with_lines=True, for_agent=True), status=status.HTTP_201_CREATED)
+
+    rows = PayoutService.query().filter(agent_id=agent.id).order_by("-created_at", "-id")
+    paginator = LaravelPagination()
+    page = paginator.paginate_queryset(rows, request)
+    response = paginator.get_paginated_response([payout_resource(p, for_agent=True) for p in page])
+    response.data["available"] = available_by_currency(agent.id)
+    response.data["minimum"] = str(AgentSettingsService.current().payout_minimum)
+
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_payout(request, payout_id: int) -> Response:
+    from ..agents.payouts import PayoutService
+    from ..agents.resources import payout_resource
+
+    agent = signed_in_agent(request)
+    payout = get_object_or_404(PayoutService.query(), pk=payout_id, agent_id=agent.id)
+
+    return Response(payout_resource(payout, with_lines=True, for_agent=True))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def my_payout_cancel(request, payout_id: int) -> Response:
+    from ..agents.payouts import PayoutService
+    from ..agents.resources import payout_resource
+
+    agent = signed_in_agent(request)
+    payout = get_object_or_404(PayoutService.query(), pk=payout_id, agent_id=agent.id)
+
+    return Response(payout_resource(PayoutService.cancel(agent, payout), for_agent=True))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def payouts(request) -> Response:
+    """Every payout request, the ones waiting first; filtered by status or agent."""
+    from django.db.models import Case, IntegerField, Value, When
+
+    from ..agents.payouts import PayoutService
+    from ..agents.resources import payout_resource
+    from ..enums import PayoutStatus
+
+    super_admin_only(request)
+    rows = PayoutService.query()
+    wanted = request.query_params.get("status")
+
+    if wanted:
+        if wanted not in PayoutStatus.values:
+            raise_if({"status": [selected_is_invalid("status")]})
+        rows = rows.filter(status=wanted)
+
+    agent_id = request.query_params.get("agent_id")
+    if agent_id:
+        if not str(agent_id).isdigit():
+            raise_if({"agent_id": [selected_is_invalid("agent_id")]})
+        rows = rows.filter(agent_id=int(agent_id))
+
+    rows = rows.annotate(
+        waiting=Case(
+            When(status=PayoutStatus.REQUESTED, then=Value(0)),
+            When(status=PayoutStatus.APPROVED, then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
+        )
+    ).order_by("waiting", "-created_at", "-id")
+    paginator = LaravelPagination()
+    page = paginator.paginate_queryset(rows, request)
+    response = paginator.get_paginated_response([payout_resource(p) for p in page])
+
+    from ..agents.payouts import available as available_now
+
+    for row, payout in zip(response.data["data"], page):
+        row["available_now"] = str(available_now(payout.agent_id, payout.currency_code))
+
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def payout(request, payout_id: int) -> Response:
+    from ..agents.payouts import PayoutService
+    from ..agents.resources import payout_resource
+
+    super_admin_only(request)
+
+    return Response(payout_resource(get_object_or_404(PayoutService.query(), pk=payout_id), with_lines=True))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def payout_decide(request, payout_id: int, action: str) -> Response:
+    """approve, reject (with a reason) or pay (date, mode, reference)."""
+    from ..agents.payouts import PayoutService
+    from ..agents.requests import PayPayoutForm, RejectPayoutForm
+    from ..agents.resources import payout_resource
+
+    super_admin_only(request)
+    found = get_object_or_404(PayoutService.query(), pk=payout_id)
+
+    if action == "approve":
+        found = PayoutService.approve(found, request.user)
+    elif action == "reject":
+        form = RejectPayoutForm(data=request.data)
+        form.is_valid(raise_exception=True)
+        found = PayoutService.reject(found, form.validated_data["reason"], request.user)
+    elif action == "pay":
+        form = PayPayoutForm(data=request.data)
+        form.is_valid(raise_exception=True)
+        found = PayoutService.pay(found, form.validated_data, request.user)
+    else:
+        raise NotFound()
+
+    return Response(payout_resource(found, with_lines=True))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def agents_dashboard(request) -> Response:
+    """The Super Admin's cards: agents, schools, commission, payout requests."""
+    from ..agents.payouts import dashboard
+
+    super_admin_only(request)
+
+    return Response(dashboard())

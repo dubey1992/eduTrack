@@ -5,6 +5,7 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
 import 'agent.dart';
 import 'commission.dart';
+import 'payout.dart';
 
 final agentsRepositoryProvider = Provider<AgentsRepository>((ref) => AgentsRepository(ref.watch(dioClientProvider)));
 
@@ -168,6 +169,46 @@ class AgentsRepository {
         options: Options(responseType: ResponseType.bytes),
       );
       return response.data ?? const [];
+    });
+  }
+
+  /// Every payout request, the waiting ones first.
+  Future<PaginatedResponse<PayoutRequest>> payouts({PayoutStatus? status, int page = 1, int perPage = 20}) {
+    return _call(() async {
+      final response = await _dio.get(
+        '/agent-payouts',
+        queryParameters: {'status': ?status?.apiValue, 'page': page, 'per_page': perPage},
+      );
+      return PaginatedResponse.fromJson(response.data as Map<String, dynamic>, PayoutRequest.fromJson);
+    });
+  }
+
+  Future<PayoutRequest> payout(int id) => _payout(() => _dio.get('/agent-payouts/$id'));
+
+  Future<PayoutRequest> approvePayout(int id) => _payout(() => _dio.post('/agent-payouts/$id/approve'));
+
+  Future<PayoutRequest> rejectPayout(int id, {required String reason}) =>
+      _payout(() => _dio.post('/agent-payouts/$id/reject', data: {'reason': reason}));
+
+  Future<PayoutRequest> payPayout(int id, {required String paidOn, required String mode, required String reference}) =>
+      _payout(
+        () => _dio.post(
+          '/agent-payouts/$id/pay',
+          data: {'paid_on': paidOn, 'payment_mode': mode, 'payment_reference': reference},
+        ),
+      );
+
+  Future<PayoutRequest> _payout(Future<Response<dynamic>> Function() send) {
+    return _call(() async {
+      final response = await send();
+      return PayoutRequest.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<AgentsDashboard> dashboard() {
+    return _call(() async {
+      final response = await _dio.get('/agents/dashboard');
+      return AgentsDashboard.fromJson(response.data as Map<String, dynamic>);
     });
   }
 

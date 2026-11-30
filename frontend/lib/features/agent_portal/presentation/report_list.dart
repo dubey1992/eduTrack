@@ -14,9 +14,8 @@ final reportSaverProvider = Provider<ReportSaver>(
       (fileName, bytes, mimeType) => saveBytes(fileName: fileName, bytes: bytes, mimeType: mimeType),
 );
 
-/// The commission reports (docs/agents.md, AG4), in the order the brief
-/// lists them. The approved-payouts report and the payout history arrive
-/// with payout requests (AG5).
+/// The commission reports (docs/agents.md, AG4 and AG5), in the order the
+/// brief lists them.
 const commissionReports = [
   (
     kind: 'statement',
@@ -34,7 +33,9 @@ const commissionReports = [
   (kind: 'pending', title: 'Pending', about: 'Still in the holding period.'),
   (kind: 'available', title: 'Available', about: 'Past the holding period - yours to request.'),
   (kind: 'requested', title: 'Requested', about: 'In a payout request.'),
+  (kind: 'approved', title: 'Approved', about: 'In a payout request that has been approved.'),
   (kind: 'paid', title: 'Paid', about: 'Already paid out to you.'),
+  (kind: 'payouts', title: 'Payout history', about: 'Every payout request and what became of it.'),
 ];
 
 /// Fetches one report: `kind`, as 'pdf' or 'csv'.

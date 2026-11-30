@@ -1,6 +1,6 @@
 # Agents and commission - plan (2026-11-30)
 
-**Status: approved 2026-11-30; AG1 to AG4 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+**Status: approved 2026-11-30; AG1 to AG5 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
 Management Module" and the decisions below (2026-11-30). Nothing is built yet.
 
 School365AI signs up schools through agents. The Super Admin creates agents and
@@ -257,6 +257,23 @@ keyed by event and record so a retry never sends twice.
   (**Reports**) and the **Commission report** across every agent from the Agents screen.
 - API: `agent/reports/{kind}`, `agents/{id}/reports/{kind}`, `agent-commission-report`,
   each with `format=pdf|csv` and the portal's filters.
+
+## As built - AG5
+
+- Agents ask from **Payouts** in the portal: what is available per currency, a request at
+  least the minimum and at most the balance, with remarks; their requests with status,
+  rejection reasons and payment references; cancel while undecided.
+- Asking reserves exactly the amount, under a lock on the agent: minus lines first, then
+  the oldest commission, the last line split when it is bigger than what is left. A test
+  with two real concurrent requests shows only one reserved.
+- The Super Admin's **Payout requests** (under Agents): waiting first, with the balance
+  then and now; **Approve** (confirm), **Reject** (reason, releases the money), **Mark
+  paid** (date, mode, reference) once approved. Each locks the request and checks its
+  status, so nothing is decided or paid twice (`PAYOUT_NOT_ALLOWED`).
+- The Agents screen carries the dashboard cards: agents by status, schools assigned,
+  commission generated and available per currency, payout requests waiting, approved,
+  paid.
+- Reports gain **Approved** and **Payout history**; the statement lists the requests.
 
 ## Phases
 

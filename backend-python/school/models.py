@@ -675,7 +675,9 @@ class AgentCommission(models.Model):
     currency_code = models.CharField(max_length=3)
     status = models.CharField(max_length=20)
     available_on = models.DateField()
-    payout_request_id = models.BigIntegerField(blank=True, null=True)
+    payout_request = models.ForeignKey(
+        'AgentPayoutRequest', models.DO_NOTHING, blank=True, null=True, related_name='lines'
+    )
     split_from = models.ForeignKey('self', models.DO_NOTHING, blank=True, null=True, related_name='+')
     created_at = UtcDateTimeField(blank=True, null=True)
     updated_at = UtcDateTimeField(blank=True, null=True)
@@ -683,6 +685,37 @@ class AgentCommission(models.Model):
     class Meta:
         managed = False
         db_table = 'agent_commissions'
+
+
+class AgentPayoutRequest(models.Model):
+    """An agent asking to be paid from their available commission in one
+    currency (docs/agents.md, AG5). Holds the commission lines that point to
+    it. Written only by school/agents/payouts.py; never deleted."""
+
+    id = models.BigAutoField(primary_key=True)
+    code = models.CharField(unique=True, max_length=20)
+    agent = models.ForeignKey('Agent', models.DO_NOTHING, related_name='payout_requests')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency_code = models.CharField(max_length=3)
+    balance_at_request = models.DecimalField(max_digits=12, decimal_places=2)
+    remarks = models.CharField(max_length=500, blank=True, null=True)
+    status = models.CharField(max_length=20, default='requested')
+    decided_by = models.ForeignKey(
+        'User', models.DO_NOTHING, db_column='decided_by', blank=True, null=True, related_name='+'
+    )
+    decided_at = UtcDateTimeField(blank=True, null=True)
+    rejection_reason = models.CharField(max_length=500, blank=True, null=True)
+    paid_on = models.DateField(blank=True, null=True)
+    payment_mode = models.CharField(max_length=20, blank=True, null=True)
+    payment_reference = models.CharField(max_length=100, blank=True, null=True)
+    paid_by = models.ForeignKey('User', models.DO_NOTHING, db_column='paid_by', blank=True, null=True, related_name='+')
+    paid_at = UtcDateTimeField(blank=True, null=True)
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'agent_payout_requests'
 
 
 class AgentSettings(models.Model):

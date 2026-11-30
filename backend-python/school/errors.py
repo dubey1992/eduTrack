@@ -1139,3 +1139,11 @@ class AgentDeactivated(ApiError):
 
     status_code = status.HTTP_409_CONFLICT
     error_code = "AGENT_DEACTIVATED"
+
+
+class PayoutNotAllowed(ApiError):
+    """A payout request that cannot move as asked - approving one already
+    decided, paying one not approved (docs/agents.md, AG5)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "PAYOUT_NOT_ALLOWED"

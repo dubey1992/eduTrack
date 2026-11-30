@@ -161,3 +161,57 @@ class EndAssignmentRequest(AgentForm):
 
     ends_on = LaravelDateField("ends_on", required=False, allow_null=True)
     reason = LaravelCharField("reason", max_length=500, required=False, allow_null=True)
+
+
+# -- payout requests (AG5) -----------------------------------------------------
+
+PAYOUT_MODES = ("cash", "bank_transfer", "upi", "cheque", "online")
+
+
+class PayoutRequestForm(AgentForm):
+    """`POST agent/payouts`: how much, in which currency, and any remarks.
+    Whether it is enough and not too much is checked under the lock."""
+
+    currency_code = LaravelCharField("currency_code", max_length=3)
+    amount = MoneyField("amount", minimum="0.01", allow_null=True)
+    remarks = LaravelCharField("remarks", max_length=500, required=False, allow_null=True)
+
+    def validate_currency_code(self, value: str) -> str:
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError(selected_is_invalid("currency_code"))
+
+        return value.upper()
+
+    def validate_amount(self, value):
+        if value is None:
+            raise serializers.ValidationError(required("amount"))
+
+        return value
+
+
+class RejectPayoutForm(AgentForm):
+    """`POST agent-payouts/{id}/reject`: always with a reason the agent reads."""
+
+    reason = LaravelCharField("reason", max_length=500, min_length=3)
+
+
+class PayPayoutForm(AgentForm):
+    """`POST agent-payouts/{id}/pay`: when, how, and the transaction's reference."""
+
+    paid_on = LaravelDateField("paid_on")
+    payment_mode = LaravelCharField("payment_mode", max_length=20)
+    payment_reference = LaravelCharField("payment_reference", max_length=100)
+
+    def validate_payment_mode(self, value: str) -> str:
+        if value not in PAYOUT_MODES:
+            raise serializers.ValidationError(selected_is_invalid("payment_mode"))
+
+        return value
+
+    def validate_paid_on(self, value):
+        from .assignments import platform_today
+
+        if value > platform_today():
+            raise serializers.ValidationError("The payment date can't be in the future.")
+
+        return value

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
+import '../../agents/data/payout.dart';
 import 'portal_models.dart';
 
 final portalRepositoryProvider = Provider<PortalRepository>((ref) => PortalRepository(ref.watch(dioClientProvider)));
@@ -68,6 +69,31 @@ class PortalRepository {
         options: Options(responseType: ResponseType.bytes),
       );
       return response.data ?? const [];
+    });
+  }
+
+  /// The agent's own requests, and what they may ask for now.
+  Future<PayoutsPage> payouts({int page = 1, int perPage = 20}) {
+    return _call(() async {
+      final response = await _dio.get('/agent/payouts', queryParameters: {'page': page, 'per_page': perPage});
+      return PayoutsPage.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<PayoutRequest> requestPayout({required String currencyCode, required String amount, String? remarks}) {
+    return _call(() async {
+      final response = await _dio.post(
+        '/agent/payouts',
+        data: {'currency_code': currencyCode, 'amount': amount, 'remarks': ?remarks},
+      );
+      return PayoutRequest.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<PayoutRequest> cancelPayout(int id) {
+    return _call(() async {
+      final response = await _dio.post('/agent/payouts/$id/cancel');
+      return PayoutRequest.fromJson(response.data as Map<String, dynamic>);
     });
   }
 

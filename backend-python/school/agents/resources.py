@@ -165,3 +165,36 @@ def own_school_resource(school, periods: list, earned: dict) -> dict:
         "is_current": any(own_period_resource(period)["is_current"] for period in periods),
         "earned": earned,
     }
+
+
+# -- payout requests (AG5) ----------------------------------------------------
+
+
+def payout_resource(payout, *, with_lines: bool = False, for_agent: bool = False) -> dict:
+    agent = payout.agent
+    row = {
+        "id": payout.id,
+        "code": payout.code,
+        "agent": {"id": agent.id, "code": agent.code, "name": agent.user.name},
+        "amount": str(payout.amount),
+        "currency_code": payout.currency_code,
+        "balance_at_request": str(payout.balance_at_request),
+        "remarks": payout.remarks,
+        "status": payout.status,
+        "requested_at": payout.created_at.isoformat() if payout.created_at else None,
+        "decided_at": payout.decided_at.isoformat() if payout.decided_at else None,
+        "rejection_reason": payout.rejection_reason,
+        "paid_on": payout.paid_on.isoformat() if payout.paid_on else None,
+        "payment_mode": payout.payment_mode,
+        "payment_reference": payout.payment_reference,
+    }
+
+    if not for_agent:
+        row["decided_by"] = payout.decided_by.name if payout.decided_by else None
+        row["paid_by"] = payout.paid_by.name if payout.paid_by else None
+
+    if with_lines:
+        lines = payout.lines.select_related("school", "payment").order_by("available_on", "id")
+        row["lines"] = [own_line_resource(line) for line in lines]
+
+    return row

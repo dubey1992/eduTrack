@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/paginated_response.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/debounced_search_field.dart';
@@ -107,6 +108,7 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
             ),
           ],
         ),
+        const _DashboardCards(),
         const _RulesLine(),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -174,6 +176,65 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The brief's Super Admin dashboard (section 9): agents, schools,
+/// commission and payout requests.
+class _DashboardCards extends ConsumerWidget {
+  const _DashboardCards();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(agentsDashboardProvider).value;
+    if (data == null) return const SizedBox.shrink();
+    final muted = context.appColors.muted;
+
+    Widget card(String label, String value, {String? note, Key? key}) => SizedBox(
+      width: 200,
+      child: Card(
+        key: key,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: TextStyle(color: muted, fontSize: 12)),
+              const SizedBox(height: 4),
+              Text(value, style: Theme.of(context).textTheme.titleMedium),
+              if (note != null) Text(note, style: TextStyle(color: muted, fontSize: 11)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          card(
+            'Agents',
+            '${data.agents}',
+            note: '${data.active} active · ${data.disabled} disabled · ${data.deactivated} deactivated',
+            key: const Key('agents-card-agents'),
+          ),
+          card('Schools assigned', '${data.schoolsAssigned}'),
+          for (final totals in data.commission) ...[
+            card('Commission generated', formatCurrency(totals.earned, totals.currencyCode)),
+            card('Available to agents', formatCurrency(totals.available, totals.currencyCode)),
+          ],
+          card(
+            'Payout requests',
+            '${data.waiting} waiting',
+            note: '${data.approved} approved · ${data.paid} paid · ${data.requests} in all',
+            key: const Key('agents-card-requests'),
+          ),
+        ],
+      ),
     );
   }
 }
