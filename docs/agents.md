@@ -1,6 +1,6 @@
 # Agents and commission - plan (2026-11-30)
 
-**Status: approved 2026-11-30; AG1 to AG6 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+**Status: approved 2026-11-30; AG1 to AG7 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
 Management Module" and the decisions below (2026-11-30). Nothing is built yet.
 
 School365AI signs up schools through agents. The Super Admin creates agents and
@@ -288,6 +288,42 @@ keyed by event and record so a retry never sends twice.
   and once a day about requests still waiting.
 - Portal: **Notices** page (newest first, mark all read) and a "new notices" banner on
   the dashboard. API: `agent/notices`, `agent/notices/read`.
+
+## As built - AG7
+
+- **The sweep** (`test_agent_security_api.py`) walks every agent route in
+  `config/urls.py`, so a route added later is covered without anyone remembering to.
+  Each route is called with GET, POST and PATCH while signed out (always 401), as a
+  School Admin (403), as the Super Admin on the portal's routes (403), and as an agent on
+  the Super Admin's routes (403). None of them may get a 2xx.
+- **Changing an id**: one agent asking for another agent's payout, school or notices gets
+  "not found" (404), which does not say whether the record exists. Adding `agent_id` to
+  the portal's query string changes nothing. Marking notices read touches only your own.
+- **Rate limits**, per account: reports and statements 60 an hour (PDFs are costly to
+  make), and payout requests 20 an hour. Only asking for a payout counts; reading the
+  list does not.
+- **Checked, already safe**: CSV cells that start with `=`, `+`, `-` or `@` are
+  neutralised by the shared exporter. Every value in the PDFs and emails is HTML-escaped.
+  A payment's school cannot change after it is recorded, so its commission cannot move
+  to another agent. Two payout requests at once cannot reserve the same money
+  (`TwoRequestsAtOnce`).
+
+## Deploying AG1 to AG7
+
+1. Back up the database (the deploy script does this).
+2. Pull `main`, then run the migrations. There are four:
+   `2026_11_30_100000_create_agents_tables`, `..._110000_create_agent_commission_tables`,
+   `..._120000_create_agent_payout_requests_table` and `..._130000_create_agent_notices_table`.
+   Then run `check_models`.
+3. Add one daily cron line, early morning, to make commission available and send the
+   reminders:
+   `cd /home/uschool365ai/edutrack/backend-python && <venv python> manage.py release_agent_commission >> /home/uschool365ai/var/agent-commission.log 2>&1`
+4. The existing queue worker sends the emails. Nothing new is needed for it.
+5. Upload the web build (`/app/`), after backing up `public_html/app`.
+6. Check: `GET /api/v1/agents` and `GET /api/v1/agent/me` answer 401 (not 404) without
+   a sign-in. Then sign in as the Super Admin and open **Agents**.
+7. Existing schools start with no billing cycle. Set it per school (monthly or annual)
+   when giving the school to an agent.
 
 ## Phases
 

@@ -26,7 +26,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import NotFound
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -48,6 +48,7 @@ from ..fees.requests import raise_if
 from ..validation import does_not_exist, selected_is_invalid
 from ..pagination import LaravelPagination
 from ..policies import authorize
+from ..throttling import AgentReportThrottle, PayoutRequestThrottle
 
 
 def super_admin_only(request) -> None:
@@ -333,6 +334,7 @@ def pdf_file(body: bytes, name: str) -> HttpResponse:
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AgentReportThrottle])
 def my_report(request, kind: str) -> HttpResponse:
     """The agent's own report or statement - nobody else's, whatever is asked."""
     agent = signed_in_agent(request)
@@ -342,6 +344,7 @@ def my_report(request, kind: str) -> HttpResponse:
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AgentReportThrottle])
 def agent_report(request, agent_id: int, kind: str) -> HttpResponse:
     """Any agent's report or statement, for the Super Admin."""
     super_admin_only(request)
@@ -352,6 +355,7 @@ def agent_report(request, agent_id: int, kind: str) -> HttpResponse:
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AgentReportThrottle])
 def all_agents_report(request) -> HttpResponse:
     """Commission across every agent, one row per agent and currency."""
     from ..agents import portal, reports
@@ -372,8 +376,16 @@ def all_agents_report(request) -> HttpResponse:
 # -- payout requests (AG5) -----------------------------------------------------
 
 
+class PayoutPostThrottle(PayoutRequestThrottle):
+    """Counts asking (POST) only; reading the list is free."""
+
+    def allow_request(self, request, view) -> bool:
+        return request.method != "POST" or super().allow_request(request, view)
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([PayoutPostThrottle])
 def my_payouts(request) -> Response:
     """The agent's own requests, newest first, with what they may ask for;
     POST asks for one."""

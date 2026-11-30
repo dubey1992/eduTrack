@@ -261,3 +261,22 @@ class OfflineSnapshotThrottle(PerAccountThrottle):
 
     scope = "offline-snapshot"
     rate = "12/hour"
+
+
+class AgentReportThrottle(PerAccountThrottle):
+    """An agent's (or the Super Admin's) commission reports and statements
+    (docs/agents.md, AG7). Each PDF is built on the server; generous for a
+    person downloading what they need, not for a script pulling them in a
+    loop."""
+
+    scope = "agent-report"
+    rate = "60/hour"
+
+
+class PayoutRequestThrottle(PerAccountThrottle):
+    """An agent asking to be paid. The balance check already stops a request
+    for money that is not there; this stops a stuck button or a script
+    filling the Super Admin's queue and inbox."""
+
+    scope = "payout-request"
+    rate = "20/hour"
