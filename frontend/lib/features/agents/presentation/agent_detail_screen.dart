@@ -11,7 +11,9 @@ import '../../../core/widgets/pagination_controls.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../application/agents_providers.dart';
+import '../../agent_portal/presentation/report_list.dart';
 import '../data/agent.dart';
+import '../data/agents_repository.dart';
 import '../data/commission.dart';
 
 /// One agent, for the Super Admin (docs/agents.md, AG2): their schools, what
@@ -32,6 +34,30 @@ class AgentDetailScreen extends ConsumerWidget {
           SectionHeader(
             title: '${agent.name} · ${agent.code}',
             actions: [
+              FilledButton.tonalIcon(
+                key: const Key('agent-reports'),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text('Reports for ${agent.name}'),
+                    content: SizedBox(
+                      width: 560,
+                      child: SingleChildScrollView(
+                        child: ReportList(
+                          owner: agent.code,
+                          fetch: (kind, format) =>
+                              ref.read(agentsRepositoryProvider).agentReport(agent.id, kind, format),
+                        ),
+                      ),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close')),
+                    ],
+                  ),
+                ),
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('Reports'),
+              ),
               TextButton.icon(
                 onPressed: () => context.go('/agents'),
                 icon: const Icon(Icons.arrow_back),

@@ -840,6 +840,14 @@ class AppNav {
         pageSubtitle: 'Your commission by month and by year',
       ),
       NavItem(
+        path: '/agent/reports',
+        label: 'Reports',
+        icon: Icons.download_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'Reports',
+        pageSubtitle: 'Your commission reports and statement, as PDF or CSV',
+      ),
+      NavItem(
         path: '/agent/details',
         label: 'My Details',
         icon: Icons.badge_outlined,

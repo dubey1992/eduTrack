@@ -44,6 +44,11 @@ def us(value: dt.date | dt.datetime | None) -> str:
     return "-" if value is None else value.strftime(DATE)
 
 
+def month_year(value: dt.date | dt.datetime) -> str:
+    """November 2026 - a month as a person reads it (agent summaries)."""
+    return value.strftime("%B %Y")
+
+
 def us_time(value: dt.datetime | None) -> str:
     """7:42 PM, without the leading zero a strftime pads onto the hour."""
     return "-" if value is None else value.strftime(TIME).lstrip("0")

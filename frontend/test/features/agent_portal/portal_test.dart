@@ -4,6 +4,7 @@ import 'package:edutrack_app/core/theme/app_theme.dart';
 import 'package:edutrack_app/features/agent_portal/data/portal_models.dart';
 import 'package:edutrack_app/features/agent_portal/data/portal_repository.dart';
 import 'package:edutrack_app/features/agent_portal/presentation/portal_screens.dart';
+import 'package:edutrack_app/features/agent_portal/presentation/report_list.dart';
 import 'package:edutrack_app/features/agents/data/commission.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,15 @@ class FakePortalRepository implements PortalRepository {
   final dashboardFilters = <PortalFilters>[];
   final lineFilters = <PortalFilters>[];
   final summaryPeriods = <String>[];
+  final reportsAsked = <(String, String, PortalFilters)>[];
+  Failure? failReportWith;
+
+  @override
+  Future<List<int>> report(String kind, String format, PortalFilters filters) async {
+    reportsAsked.add((kind, format, filters));
+    if (failReportWith != null) throw failReportWith!;
+    return [37, 80, 68, 70];
+  }
 
   @override
   Future<PortalDashboard> dashboard(PortalFilters filters) async {
@@ -226,6 +236,77 @@ void main() {
 
       expect(repository.summaryPeriods.last, 'year');
       expect(find.text('2026'), findsOneWidget);
+    });
+  });
+
+  group('reports', () {
+    late List<(String, int, String)> saved;
+
+    Future<void> reportsPage(WidgetTester tester) async {
+      saved = [];
+      tester.view.physicalSize = const Size(1400, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            portalRepositoryProvider.overrideWithValue(repository),
+            reportSaverProvider.overrideWithValue((name, bytes, mime) => saved.add((name, bytes.length, mime))),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const Scaffold(body: PortalReportsScreen(owner: 'AG-0001')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('every report the brief lists, each as PDF and CSV', (tester) async {
+      await reportsPage(tester);
+
+      for (final kind in [
+        'statement',
+        'school-wise',
+        'monthly',
+        'annual',
+        'date-range',
+        'pending',
+        'available',
+        'requested',
+        'paid',
+      ]) {
+        expect(find.byKey(Key('report-$kind-pdf')), findsOneWidget, reason: kind);
+        expect(find.byKey(Key('report-$kind-csv')), findsOneWidget, reason: kind);
+      }
+    });
+
+    testWidgets('the statement downloads with the filters chosen', (tester) async {
+      await reportsPage(tester);
+
+      await tester.tap(find.byKey(const Key('portal-cycle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Annual').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('report-statement-pdf')));
+      await tester.pumpAndSettle();
+
+      expect(repository.reportsAsked.single.$1, 'statement');
+      expect(repository.reportsAsked.single.$2, 'pdf');
+      expect(repository.reportsAsked.single.$3.billingCycle, 'annual');
+      expect(saved.single, ('statement-ag-0001.pdf', 4, 'application/pdf'));
+      expect(find.text('Downloaded statement-ag-0001.pdf.'), findsOneWidget);
+    });
+
+    testWidgets('a failed download says why', (tester) async {
+      repository.failReportWith = const Failure(code: 'SERVER_ERROR', message: 'Something went wrong on our side.');
+      await reportsPage(tester);
+
+      await tester.tap(find.byKey(const Key('report-monthly-csv')));
+      await tester.pumpAndSettle();
+
+      expect(saved, isEmpty);
+      expect(find.text('Something went wrong on our side.'), findsOneWidget);
     });
   });
 

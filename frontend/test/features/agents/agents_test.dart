@@ -9,6 +9,7 @@ import 'package:edutrack_app/features/agent_portal/data/portal_repository.dart';
 import 'package:edutrack_app/features/agents/data/agent.dart';
 import 'package:edutrack_app/features/agents/data/agents_repository.dart';
 import 'package:edutrack_app/features/agents/data/commission.dart';
+import 'package:edutrack_app/features/agent_portal/presentation/report_list.dart';
 import 'package:edutrack_app/features/agents/presentation/agent_detail_screen.dart';
 import 'package:edutrack_app/features/agents/presentation/school_agent_card.dart';
 import 'package:edutrack_app/features/agents/presentation/agent_home_screen.dart';
@@ -103,6 +104,20 @@ class FakeAgentsRepository implements AgentsRepository {
 
   @override
   Future<Agent> get(int id) async => agents.firstWhere((agent) => agent.id == id);
+
+  final reportsAsked = <String>[];
+
+  @override
+  Future<List<int>> agentReport(int agentId, String kind, String format) async {
+    reportsAsked.add('$agentId:$kind:$format');
+    return [1, 2, 3];
+  }
+
+  @override
+  Future<List<int>> allAgentsReport(String format) async {
+    reportsAsked.add('all:$format');
+    return [1, 2];
+  }
 
   // -- AG2 ----------------------------------------------------------------
 
@@ -390,6 +405,34 @@ void main() {
       expect(find.byKey(const Key('agent-actions-1')), findsNothing);
     });
 
+    testWidgets('the commission report across every agent downloads', (tester) async {
+      final saved = <String>[];
+      tester.view.physicalSize = const Size(1400, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            agentsRepositoryProvider.overrideWithValue(repository),
+            reportSaverProvider.overrideWithValue((name, bytes, mime) => saved.add(name)),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const Scaffold(body: AgentsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('agents-commission-report')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Commission report (CSV)'));
+      await tester.pumpAndSettle();
+
+      expect(repository.reportsAsked, ['all:csv']);
+      expect(saved, ['commission-all-agents.csv']);
+    });
+
     testWidgets('the commission rules are edited and checked', (tester) async {
       await pump(tester, const AgentsScreen());
       await tester.tap(find.byKey(const Key('agents-rules-edit')));
@@ -511,6 +554,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.lastStatusFilter, CommissionStatus.available);
       expect(find.text('Bright Future School - reversed'), findsOneWidget);
+    });
+
+    testWidgets("the agent's reports download from their page", (tester) async {
+      final saved = <String>[];
+      tester.view.physicalSize = const Size(1400, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            agentsRepositoryProvider.overrideWithValue(repository),
+            reportSaverProvider.overrideWithValue((name, bytes, mime) => saved.add(name)),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const Scaffold(body: AgentDetailScreen(agentId: 1)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('agent-reports')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('report-statement-pdf')));
+      await tester.pumpAndSettle();
+
+      expect(repository.reportsAsked, ['1:statement:pdf']);
+      expect(saved, ['statement-ag-0001.pdf']);
     });
 
     testWidgets('with nothing yet, it says so', (tester) async {

@@ -157,7 +157,8 @@ def summary(agent: Agent, filters: dict, period: str) -> list[dict]:
 
     return [
         {
-            "period": row["period"].strftime("%Y-%m" if period == "month" else "%Y"),
+            # "2026-11" for a month, "2026" for a year: a key, not a date to read.
+            "period": row["period"].strftime("%Y-%m")[: 7 if period == "month" else 4],
             "currency_code": row["currency_code"],
             "earned": money(row["earned"]),
             "pending": money(row["pending"]),

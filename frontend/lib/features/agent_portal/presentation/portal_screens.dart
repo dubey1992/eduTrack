@@ -11,7 +11,9 @@ import '../../../core/widgets/status_badge.dart';
 import '../../agents/data/commission.dart';
 import '../application/portal_providers.dart';
 import '../data/portal_models.dart';
+import '../data/portal_repository.dart';
 import 'portal_widgets.dart';
+import 'report_list.dart';
 
 /// The Agent Portal's front page (docs/agents.md, AG3): their schools and
 /// their money, narrowed by date, school and billing cycle, and the latest
@@ -369,6 +371,46 @@ class _PortalSummaryScreenState extends ConsumerState<PortalSummaryScreen> {
         Text(
           'By the day each commission was earned. Amounts in different currencies are never added together.',
           style: TextStyle(color: muted, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+/// The agent's reports and statement, as PDF or CSV, for the dates, school
+/// and billing cycle chosen.
+class PortalReportsScreen extends ConsumerStatefulWidget {
+  const PortalReportsScreen({super.key, required this.owner});
+
+  /// The agent's number, for the files' names.
+  final String owner;
+
+  @override
+  ConsumerState<PortalReportsScreen> createState() => _PortalReportsScreenState();
+}
+
+class _PortalReportsScreenState extends ConsumerState<PortalReportsScreen> {
+  PortalFilters _filters = const PortalFilters();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        PortalFilterBar(
+          filters: _filters,
+          showStatus: false,
+          onChanged: (filters) => setState(() => _filters = filters),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: ReportList(
+              owner: widget.owner,
+              fetch: (kind, format) => ref.read(portalRepositoryProvider).report(kind, format, _filters),
+            ),
+          ),
         ),
       ],
     );

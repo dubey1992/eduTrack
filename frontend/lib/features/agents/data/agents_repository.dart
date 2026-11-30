@@ -153,6 +153,24 @@ class AgentsRepository {
       AgentAssignment.fromJson(row),
   ];
 
+  /// Any agent's report [kind] as [format] ('pdf' or 'csv').
+  Future<List<int>> agentReport(int agentId, String kind, String format) =>
+      _bytes('/agents/$agentId/reports/$kind', {'format': format});
+
+  /// Commission across every agent.
+  Future<List<int>> allAgentsReport(String format) => _bytes('/agent-commission-report', {'format': format});
+
+  Future<List<int>> _bytes(String path, Map<String, dynamic> query) {
+    return _call(() async {
+      final response = await _dio.get<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    });
+  }
+
   /// The signed-in agent's own record.
   Future<Agent> me() {
     return _call(() async {

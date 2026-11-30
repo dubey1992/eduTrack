@@ -12,11 +12,13 @@ school/authentication.py):
 - GET agent/me
 - GET agent/dashboard, agent/schools, agent/schools/{id}, agent/commissions,
   agent/summary (AG3)
+- GET agent/reports/{kind}, agents/{id}/reports/{kind}, agent-commission-report (AG4)
 """
 
 from __future__ import annotations
 
 from django.db.models import Count, F, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import NotFound
@@ -289,3 +291,75 @@ def my_summary(request) -> Response:
         raise_if({"period": [selected_is_invalid("period")]})
 
     return Response({"period": period, "data": portal.summary(agent, portal.filters_from(request.query_params), period)})
+
+
+# -- reports and statements (AG4) ---------------------------------------------
+
+
+def report_file(request, kind: str, agent: Agent, owner: str) -> HttpResponse:
+    """One agent's report of `kind` as the `format` asked for (PDF unless CSV)."""
+    from ..agents import portal, reports
+
+    if kind not in reports.KINDS:
+        raise NotFound()
+
+    wanted = request.query_params.get("format") or "pdf"
+    if wanted not in reports.FORMATS:
+        raise_if({"format": [selected_is_invalid("format")]})
+
+    filters = portal.filters_from(request.query_params)
+
+    if kind == "statement" and wanted == "pdf":
+        body = reports.statement_pdf(agent, filters)
+        return pdf_file(body, f"commission-statement-{agent.code}.pdf".lower())
+
+    report = reports.build(kind, agent, filters)
+
+    if wanted == "csv":
+        return reports.as_csv(report, owner)
+
+    return pdf_file(reports.as_pdf(report, agent, owner), reports.file_name(report, owner, "pdf"))
+
+
+def pdf_file(body: bytes, name: str) -> HttpResponse:
+    reply = HttpResponse(body, content_type="application/pdf")
+    reply["Content-Disposition"] = f'attachment; filename="{name}"'
+    return reply
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_report(request, kind: str) -> HttpResponse:
+    """The agent's own report or statement - nobody else's, whatever is asked."""
+    agent = signed_in_agent(request)
+
+    return report_file(request, kind, agent, agent.code)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def agent_report(request, agent_id: int, kind: str) -> HttpResponse:
+    """Any agent's report or statement, for the Super Admin."""
+    super_admin_only(request)
+    agent = get_object_or_404(AgentService.query(), pk=agent_id)
+
+    return report_file(request, kind, agent, agent.code)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def all_agents_report(request) -> HttpResponse:
+    """Commission across every agent, one row per agent and currency."""
+    from ..agents import portal, reports
+
+    super_admin_only(request)
+    wanted = request.query_params.get("format") or "pdf"
+    if wanted not in reports.FORMATS:
+        raise_if({"format": [selected_is_invalid("format")]})
+
+    report = reports.all_agents(portal.filters_from(request.query_params))
+
+    if wanted == "csv":
+        return reports.as_csv(report, "all-agents")
+
+    return pdf_file(reports.as_pdf(report, None, "all-agents"), reports.file_name(report, "all-agents", "pdf"))

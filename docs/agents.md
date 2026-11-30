@@ -1,6 +1,6 @@
 # Agents and commission - plan (2026-11-30)
 
-**Status: approved 2026-11-30; AG1 + AG2 + AG3 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+**Status: approved 2026-11-30; AG1 to AG4 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
 Management Module" and the decisions below (2026-11-30). Nothing is built yet.
 
 School365AI signs up schools through agents. The Super Admin creates agents and
@@ -243,6 +243,20 @@ keyed by event and record so a retry never sends twice.
   `agent/schools/{id}` (404 for a school that was never theirs), `agent/commissions`,
   `agent/summary?period=month|year`. An agent sees the maintenance amount each line was
   worked from, never the school's whole payment.
+
+## As built - AG4
+
+- Reports for one agent, each as PDF or CSV from the same rows: statement, school-wise,
+  monthly, annual, by date, pending, available, requested, paid. The approved-payouts
+  report and the payout history come with payout requests (AG5).
+- The commission statement (PDF): School365AI letterhead, the agent, the period, figures
+  per currency, a school-wise breakdown, every line with its eligible amount and rate, and
+  a payouts table.
+- Agents download their own from **Reports** in the portal (with the date, school and
+  billing-cycle filters); the Super Admin downloads any agent's from the agent's page
+  (**Reports**) and the **Commission report** across every agent from the Agents screen.
+- API: `agent/reports/{kind}`, `agents/{id}/reports/{kind}`, `agent-commission-report`,
+  each with `format=pdf|csv` and the portal's filters.
 
 ## Phases
 

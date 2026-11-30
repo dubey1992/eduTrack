@@ -56,6 +56,21 @@ class PortalRepository {
     });
   }
 
+  /// The agent's own report [kind] as [format] ('pdf' or 'csv').
+  Future<List<int>> report(String kind, String format, PortalFilters filters) =>
+      _bytes('/agent/reports/$kind', {'format': format, ...filters.toQuery(withStatus: false)});
+
+  Future<List<int>> _bytes(String path, Map<String, dynamic> query) {
+    return _call(() async {
+      final response = await _dio.get<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    });
+  }
+
   /// [period] is 'month' or 'year'.
   Future<List<SummaryRow>> summary(String period, PortalFilters filters) {
     return _call(() async {

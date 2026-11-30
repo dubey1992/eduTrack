@@ -38,7 +38,7 @@ def render(payment) -> bytes:
     return pdf_design.render(document(payment), file_name(payment))
 
 
-def issuer_band(receipt_no: str, issued_on: str) -> str:
+def issuer_band(receipt_no: str, issued_on: str, title: str = "PAYMENT RECEIPT") -> str:
     """School365ai's band: the business as the Super Admin has described it,
     or just the name until they have."""
     from .services import CompanyProfileService
@@ -46,7 +46,7 @@ def issuer_band(receipt_no: str, issued_on: str) -> str:
     company = CompanyProfileService.current()
 
     if company is None:
-        return pdf_design.band("School365ai", [], "PAYMENT RECEIPT", receipt_no, f"Issued {issued_on}")
+        return pdf_design.band("School365ai", [], title, receipt_no, f"Issued {issued_on}")
 
     name = company.trading_name or company.legal_name
     lines = [
@@ -61,7 +61,7 @@ def issuer_band(receipt_no: str, issued_on: str) -> str:
     ]
 
     return pdf_design.band(
-        name, [line for line in lines if line], "PAYMENT RECEIPT", receipt_no, f"Issued {issued_on}",
+        name, [line for line in lines if line], title, receipt_no, f"Issued {issued_on}",
         # A short title: its column narrowed so the company's address and
         # contacts wrap less and the receipt stays on one page.
         logo_url=company.logo_url, title_width=150,

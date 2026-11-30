@@ -10,7 +10,10 @@ import '../../../core/widgets/debounced_search_field.dart';
 import '../../../core/widgets/pagination_controls.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../../core/errors/failure.dart';
+import '../../agent_portal/presentation/report_list.dart';
 import '../application/agents_providers.dart';
+import '../data/agents_repository.dart';
 import '../data/agent.dart';
 import 'agent_dialogs.dart';
 import 'agent_form_dialog.dart';
@@ -49,6 +52,24 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _downloadAll(String format) async {
+    try {
+      final bytes = await ref.read(agentsRepositoryProvider).allAgentsReport(format);
+      ref.read(reportSaverProvider)(
+        'commission-all-agents.$format',
+        bytes,
+        format == 'pdf' ? 'application/pdf' : 'text/csv',
+      );
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(const SnackBar(content: Text('Commission report downloaded.')));
+      }
+    } on Failure catch (failure) {
+      debugPrint('The commission report could not be downloaded: ${failure.code}');
+      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(failure.message)));
+    }
+  }
+
   Future<void> _add() async {
     final saved = await showDialog<Agent>(context: context, builder: (_) => const AgentFormDialog());
     if (saved != null && mounted) _saved('${saved.name} added as ${saved.code}.');
@@ -62,6 +83,22 @@ class _AgentsScreenState extends ConsumerState<AgentsScreen> {
         SectionHeader(
           title: 'Agents',
           actions: [
+            PopupMenuButton<String>(
+              key: const Key('agents-commission-report'),
+              tooltip: 'Commission across every agent',
+              onSelected: (format) => _downloadAll(format),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'pdf', child: Text('Commission report (PDF)')),
+                PopupMenuItem(value: 'csv', child: Text('Commission report (CSV)')),
+              ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [Icon(Icons.download_outlined, size: 18), SizedBox(width: 6), Text('Commission report')],
+                ),
+              ),
+            ),
             FilledButton.icon(
               key: const Key('agents-add'),
               onPressed: _add,
