@@ -7,8 +7,7 @@ import '../../../core/widgets/async_value_view.dart';
 import '../application/agents_providers.dart';
 import '../data/agent.dart';
 
-/// Where an agent lands after signing in (docs/agents.md). For now their own
-/// record; their schools, commission and payouts arrive with AG3 onwards.
+/// An agent's own details (docs/agents.md) - My Details in the portal.
 class AgentHomeScreen extends ConsumerWidget {
   const AgentHomeScreen({super.key});
 
@@ -26,10 +25,7 @@ class AgentHomeScreen extends ConsumerWidget {
           children: [
             Text('Welcome, ${agent.firstName}', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 4),
-            Text(
-              'Your schools, the commission they earn you and your payout requests will appear here.',
-              style: TextStyle(color: muted),
-            ),
+            Text('The details School365AI holds for you.', style: TextStyle(color: muted)),
             const SizedBox(height: 16),
             Card(
               key: const Key('agent-home-details'),

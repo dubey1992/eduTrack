@@ -111,3 +111,57 @@ def commission_resource(line) -> dict:
         "created_at": line.created_at.isoformat() if line.created_at else None,
         "cycle_note": cycle_note(line),
     }
+
+
+# -- the agent's own view (AG3) -----------------------------------------------
+
+
+def own_line_resource(line) -> dict:
+    """A commission line as its agent sees it: the maintenance amount it was
+    worked from, never the school's whole payment (setup fees, tax and other
+    services are the school's business)."""
+    return {
+        "id": line.id,
+        "kind": line.kind,
+        "status": line.status,
+        "school": {"id": line.school_id, "name": line.school.name},
+        "payment_date": line.payment.payment_date.isoformat(),
+        "billing_cycle": line.billing_cycle,
+        "payment_type": line.payment_type,
+        "eligible_amount": str(line.base_amount),
+        "rate": str(line.rate),
+        "amount": str(line.amount),
+        "currency_code": line.currency_code,
+        "available_on": line.available_on.isoformat(),
+        "created_at": line.created_at.isoformat() if line.created_at else None,
+    }
+
+
+def own_period_resource(period) -> dict:
+    """One period of the agent with a school, without who set it up."""
+    from django.utils import timezone
+
+    now = timezone.now()
+
+    return {
+        "id": period.id,
+        "commission_rate": str(period.commission_rate),
+        "starts_at": period.starts_at.isoformat(),
+        "ends_at": period.ends_at.isoformat() if period.ends_at else None,
+        "is_current": period.starts_at <= now and (period.ends_at is None or period.ends_at > now),
+        "is_upcoming": period.starts_at > now and (period.ends_at is None or period.ends_at > period.starts_at),
+    }
+
+
+def own_school_resource(school, periods: list, earned: dict) -> dict:
+    """A school the agent has, or had: what it is, its cycle, their periods
+    with it and what it has earned them per currency."""
+    return {
+        "id": school.id,
+        "name": school.name,
+        "city": school.city,
+        "billing_cycle": school.billing_cycle,
+        "periods": [own_period_resource(period) for period in periods],
+        "is_current": any(own_period_resource(period)["is_current"] for period in periods),
+        "earned": earned,
+    }

@@ -28,6 +28,7 @@ import '../../features/demo_requests/presentation/demo_request_screen.dart';
 import '../../features/early_access/presentation/early_access_screen.dart';
 import '../../features/offline_fees/presentation/offline_fee_counter_view.dart';
 import '../../features/offline_fees/presentation/offline_payments_screen.dart';
+import '../../features/agent_portal/presentation/portal_screens.dart';
 import '../../features/agents/presentation/agent_detail_screen.dart';
 import '../../features/agents/presentation/agent_home_screen.dart';
 import '../../features/agents/presentation/agents_screen.dart';
@@ -137,7 +138,18 @@ String landingPathFor(AuthenticatedUser user) => switch (user.role) {
 /// The only screens an agent opens: the Agent Portal and their own account.
 /// The API refuses them everything else (docs/agents.md); this keeps them
 /// from landing on a page that could only show an error.
-const agentPaths = {'/agent', '/profile', '/change-password'};
+const agentPaths = {
+  '/agent',
+  '/agent/schools',
+  '/agent/commission',
+  '/agent/summary',
+  '/agent/details',
+  '/profile',
+  '/change-password',
+};
+
+bool isAgentPath(String location) =>
+    agentPaths.contains(location) || RegExp(r'^/agent/schools/\d+$').hasMatch(location);
 
 /// Every path this router actually serves.
 ///
@@ -159,6 +171,7 @@ final _appRoutePatterns = [
   RegExp(r'^/meetings/\d+/classes/\d+$'),
   RegExp(r'^/gallery/\d+$'),
   RegExp(r'^/agents/\d+$'),
+  RegExp(r'^/agent/schools/\d+$'),
   _websitePage,
 ];
 
@@ -230,6 +243,10 @@ const appRoutePaths = {
   '/fee-discounts',
   '/agents',
   '/agent',
+  '/agent/schools',
+  '/agent/commission',
+  '/agent/summary',
+  '/agent/details',
   '/offline-payments',
   '/my-payslips',
   '/audit-log',
@@ -433,7 +450,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               return id == null ? NotFoundScreen(location: state.uri.toString()) : AgentDetailScreen(agentId: id);
             },
           ),
-          GoRoute(path: '/agent', builder: (context, state) => const AgentHomeScreen()),
+          GoRoute(path: '/agent', builder: (context, state) => const PortalDashboardScreen()),
+          GoRoute(path: '/agent/schools', builder: (context, state) => const PortalSchoolsScreen()),
+          GoRoute(
+            path: '/agent/schools/:id',
+            builder: (context, state) {
+              final id = int.tryParse(state.pathParameters['id'] ?? '');
+              return id == null ? NotFoundScreen(location: state.uri.toString()) : PortalSchoolScreen(schoolId: id);
+            },
+          ),
+          GoRoute(path: '/agent/commission', builder: (context, state) => const PortalCommissionScreen()),
+          GoRoute(path: '/agent/summary', builder: (context, state) => const PortalSummaryScreen()),
+          GoRoute(path: '/agent/details', builder: (context, state) => const AgentHomeScreen()),
           GoRoute(
             path: '/student-fees',
             builder: (context, state) => OfflineAware(
@@ -565,7 +593,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // A user turned away goes to their landing page - unless that is the
       // page turning them away (an attendant whose school has transport
       // switched off), where the screen itself says why.
-      if (user.role == UserRole.agent && !agentPaths.contains(location)) return landing;
+      if (user.role == UserRole.agent && !isAgentPath(location)) return landing;
 
       final navItem = AppNav.findByPath(location);
       if (navItem != null && !navItem.allows(user) && location != landing) {

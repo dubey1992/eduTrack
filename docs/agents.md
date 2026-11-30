@@ -1,6 +1,6 @@
 # Agents and commission - plan (2026-11-30)
 
-**Status: approved 2026-11-30; AG1 + AG2 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
+**Status: approved 2026-11-30; AG1 + AG2 + AG3 built 2026-11-30, not deployed.** Built from the brief "School365AI Agent Commission
 Management Module" and the decisions below (2026-11-30). Nothing is built yet.
 
 School365AI signs up schools through agents. The Super Admin creates agents and
@@ -229,6 +229,20 @@ keyed by event and record so a retry never sends twice.
 - The agent list shows each agent's number of schools; an agent's page shows their
   figures per currency, their schools and every commission line, with a warning when a
   payment's maintenance does not match the school's billing cycle.
+
+## As built - AG3
+
+- The Agent Portal: **Dashboard** (assigned schools; per currency total earned, available
+  to request, pending, requested, paid; the latest commission), **My Schools** (each
+  school they have or had, its billing cycle, their rate and what it earned them),
+  a school's page (their periods with it and its commission), **Commission** (every
+  line), **Summary** (monthly or annual table) and **My Details**.
+- Filters on every page: date range (the day the commission was earned), school,
+  billing cycle and status (status narrows the lines, not the cards).
+- The API answers from the signed-in agent only: `agent/dashboard`, `agent/schools`,
+  `agent/schools/{id}` (404 for a school that was never theirs), `agent/commissions`,
+  `agent/summary?period=month|year`. An agent sees the maintenance amount each line was
+  worked from, never the school's whole payment.
 
 ## Phases
 

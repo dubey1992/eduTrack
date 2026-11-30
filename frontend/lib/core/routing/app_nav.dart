@@ -809,11 +809,43 @@ class AppNav {
     items: [
       NavItem(
         path: '/agent',
-        label: 'Home',
-        icon: Icons.account_balance_wallet_outlined,
+        label: 'Dashboard',
+        icon: Icons.space_dashboard_outlined,
         allowedRoles: {UserRole.agent},
         pageTitle: 'Agent Portal',
-        pageSubtitle: 'Your schools, commission and payouts',
+        pageSubtitle: 'Your schools and your commission',
+      ),
+      NavItem(
+        path: '/agent/schools',
+        label: 'My Schools',
+        icon: Icons.apartment_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'My Schools',
+        pageSubtitle: 'The schools you have, and had',
+      ),
+      NavItem(
+        path: '/agent/commission',
+        label: 'Commission',
+        icon: Icons.receipt_long_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'Commission',
+        pageSubtitle: 'Every commission line, and where it stands',
+      ),
+      NavItem(
+        path: '/agent/summary',
+        label: 'Summary',
+        icon: Icons.calendar_month_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'Summary',
+        pageSubtitle: 'Your commission by month and by year',
+      ),
+      NavItem(
+        path: '/agent/details',
+        label: 'My Details',
+        icon: Icons.badge_outlined,
+        allowedRoles: {UserRole.agent},
+        pageTitle: 'My Details',
+        pageSubtitle: 'Your agent number and details',
       ),
     ],
   );
@@ -955,6 +987,7 @@ class AppNav {
     if (RegExp(r'^/meetings/\d+/classes/\d+$').hasMatch(path)) return '/meetings';
     if (RegExp(r'^/gallery/\d+$').hasMatch(path)) return '/gallery';
     if (RegExp(r'^/agents/\d+$').hasMatch(path)) return '/agents';
+    if (RegExp(r'^/agent/schools/\d+$').hasMatch(path)) return '/agent/schools';
     return path;
   }
 

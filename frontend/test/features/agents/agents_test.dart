@@ -5,6 +5,7 @@ import 'package:edutrack_app/core/routing/app_nav.dart';
 import 'package:edutrack_app/core/routing/app_router.dart';
 import 'package:edutrack_app/core/storage/key_value_store.dart';
 import 'package:edutrack_app/core/theme/app_theme.dart';
+import 'package:edutrack_app/features/agent_portal/data/portal_repository.dart';
 import 'package:edutrack_app/features/agents/data/agent.dart';
 import 'package:edutrack_app/features/agents/data/agents_repository.dart';
 import 'package:edutrack_app/features/agents/data/commission.dart';
@@ -24,6 +25,7 @@ import '../../support/fake_auth_repository.dart';
 import '../../support/fake_dashboard_repository.dart';
 import '../../support/in_memory_key_value_store.dart';
 import '../../support/session_users.dart';
+import '../agent_portal/portal_test.dart' show FakePortalRepository;
 
 /// Agents, phase AG1 (docs/agents.md): the Super Admin's list and forms, the
 /// commission rules, and an agent who lands on their own portal and nowhere
@@ -557,6 +559,7 @@ void main() {
             dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
             keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
             agentsRepositoryProvider.overrideWithValue(repository),
+            portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
           ],
           child: const EduTrackApp(),
         ),
@@ -573,6 +576,16 @@ void main() {
       container.read(routerProvider).go('/login');
       await tester.pumpAndSettle();
       expect(path(container), '/agent');
+      expect(find.text('Assigned schools'), findsOneWidget);
+
+      // Every page of the portal is theirs to open.
+      for (final location in ['/agent/schools', '/agent/schools/7', '/agent/commission', '/agent/summary']) {
+        container.read(routerProvider).go(location);
+        await tester.pumpAndSettle();
+        expect(path(container), location);
+      }
+      container.read(routerProvider).go('/agent/details');
+      await tester.pumpAndSettle();
       expect(find.text('Welcome, Ravi'), findsOneWidget);
 
       for (final location in ['/dashboard', '/students', '/agents', '/schools', '/payments']) {

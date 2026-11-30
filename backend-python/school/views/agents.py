@@ -10,6 +10,8 @@ The Super Admin's:
 The agent's own (an agent's session reaches nothing else -
 school/authentication.py):
 - GET agent/me
+- GET agent/dashboard, agent/schools, agent/schools/{id}, agent/commissions,
+  agent/summary (AG3)
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -203,3 +206,86 @@ def agent_commission_summary(request, agent_id: int) -> Response:
     agent = get_object_or_404(Agent, pk=agent_id)
 
     return Response({"by_currency": totals(AgentCommission.objects.filter(agent_id=agent.id))})
+
+
+# -- the agent's own (AG3) -----------------------------------------------------
+
+
+def signed_in_agent(request) -> Agent:
+    """The agent behind the session - the only one these views ever read."""
+    authorize(UserRole.is_agent(request.user.role))
+
+    return get_object_or_404(AgentService.query(), user_id=request.user.id)
+
+
+def own_schools(agent: Agent) -> list[dict]:
+    from ..agents import portal
+    from ..agents.resources import own_school_resource
+
+    by_school: dict[int, list] = {}
+    schools = {}
+
+    for period in portal.schools_of(agent):
+        by_school.setdefault(period.school_id, []).append(period)
+        schools[period.school_id] = period.school
+
+    earned = portal.earned_by_school(agent)
+
+    return [own_school_resource(schools[sid], by_school[sid], earned.get(sid, {})) for sid in by_school]
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_dashboard(request) -> Response:
+    from ..agents import portal
+
+    agent = signed_in_agent(request)
+
+    return Response(portal.dashboard(agent, portal.filters_from(request.query_params)))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_schools(request) -> Response:
+    """Every school the agent has, or had, the current ones first."""
+    return Response({"data": own_schools(signed_in_agent(request))})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_school(request, school_id: int) -> Response:
+    """One of their schools - 404 for any school that was never theirs."""
+    for school in own_schools(signed_in_agent(request)):
+        if school["id"] == school_id:
+            return Response(school)
+
+    raise NotFound()
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_commissions(request) -> Response:
+    from ..agents import portal
+    from ..agents.resources import own_line_resource
+
+    agent = signed_in_agent(request)
+    rows = portal.lines_of(agent, portal.filters_from(request.query_params)).select_related("school", "payment")
+    paginator = LaravelPagination()
+    page = paginator.paginate_queryset(rows.order_by("-created_at", "-id"), request)
+
+    return paginator.get_paginated_response([own_line_resource(line) for line in page])
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_summary(request) -> Response:
+    """By month (`period=month`, the default) or by year (`period=year`)."""
+    from ..agents import portal
+
+    agent = signed_in_agent(request)
+    period = request.query_params.get("period") or "month"
+
+    if period not in ("month", "year"):
+        raise_if({"period": [selected_is_invalid("period")]})
+
+    return Response({"period": period, "data": portal.summary(agent, portal.filters_from(request.query_params), period)})
