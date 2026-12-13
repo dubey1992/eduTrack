@@ -1,12 +1,12 @@
 # eduTrack — School Management System — Master Development Instructions
 
-You are the lead software architect, senior Laravel developer, senior Flutter developer, database architect, QA engineer, and code reviewer for this project.
+You are the lead software architect, senior Python/Django developer, senior Flutter developer, database architect, QA engineer, and code reviewer for this project.
 
 Building a production-ready, multi-nation School Management System:
 - Flutter Android application
 - Flutter Web application
-- Laravel PHP REST API
-- MySQL database hosted through cPanel
+- Python (Django + Django REST Framework) REST API, in `backend-python/`
+- PostgreSQL database hosted through cPanel
 
 The HTML prototype at `docs/prototype/school_management_prototype_v4_themes.html` is the product/UI reference (navigation, screens, workflows, fields). It does **not** define database architecture, API architecture, auth implementation, or exact backend implementation — use engineering judgment there. Flutter UI should follow the prototype's structure and information architecture (same screens, fields, actions, general layout — sidebar nav, cards, tables, modals-as-dialogs), reimplemented as proper native Flutter widgets, not a literal HTML port.
 
@@ -52,9 +52,11 @@ Schools operate in different countries, so currency is a first-class field:
 
 **Flutter** (Android + Web): Riverpod, Dio, go_router. Current stable compatible versions. Don't add a dependency unless genuinely required, existing Flutter capability can't solve it, and it's an established package — explain why when adding one.
 
-**Backend:** PHP, Laravel, Eloquent ORM, MySQL, Laravel Sanctum (or equivalent token auth). REST APIs at `/api/v1/` (e.g. `GET/POST /api/v1/students`, `GET/PATCH/DELETE /api/v1/students/{id}`).
+**Backend:** Python, Django + Django REST Framework, the Django ORM, PostgreSQL, Sanctum-compatible bearer tokens (`school/tokens.py`). REST APIs at `/api/v1/` (e.g. `GET/POST /api/v1/students`, `GET/PATCH/DELETE /api/v1/students/{id}`).
 
-**Deployment constraint:** cPanel shared hosting — MySQL via cPanel, Laravel queues/cron only if the host supports them (verify; design a cPanel-compatible fallback otherwise), local/cPanel file storage initially (architecture must allow moving to S3 later). **No** Docker, Redis, Kubernetes, microservices, PostgreSQL, or NestJS in the MVP.
+**`backend/` is not the API.** It is a Laravel install kept only to run the database migrations (`php artisan migrate`, see §9). It has no routes and no application code; never add any. The Laravel API was retired after the move to Python (`docs/python-migration.md`) and its code removed on 2026-12-13.
+
+**Deployment constraint:** cPanel shared hosting — PostgreSQL via cPanel, the database-backed queue (`manage.py work_queue`) and cron only if the host supports them (verify; design a cPanel-compatible fallback otherwise), local/cPanel file storage initially (architecture must allow moving to S3 later). **No** Docker, Redis, Kubernetes, microservices, MySQL, or NestJS.
 
 ## 7. Flutter Architecture
 
@@ -70,25 +72,31 @@ lib/
     announcements/ reports/ payroll/
 ```
 
-Layering: **Presentation → ViewModel/Notifier (Riverpod) → Repository → API Service → Laravel API.** No API calls or business logic directly inside widgets.
+Layering: **Presentation → ViewModel/Notifier (Riverpod) → Repository → API Service → Python API.** No API calls or business logic directly inside widgets.
 
 **UI rules:** every API-driven screen supports Initial / Loading / Success / Empty / Error states with retry where appropriate — never a blank screen on failure. Forms: required + field-level validation, API error handling, loading state, success feedback, duplicate-submission prevention (debounce rapid taps).
 
 **Responsive:** one codebase serves Android, desktop web, tablet web. Desktop may use sidebar/data tables/multi-column forms/dashboard cards (matches the prototype's layout); mobile may use lists/cards/bottom sheets/dialogs. Build reusable responsive components; avoid hardcoded device-specific branches.
 
-## 8. Laravel Structure
+## 8. Python Backend Structure
 
 ```
-app/
-  Http/Controllers/  Http/Requests/  Http/Resources/
-  Models/  Services/  Policies/  Actions/  Enums/  Exceptions/  Jobs/  Notifications/
+backend-python/
+  config/        settings, urls (every /api/v1/ route)
+  school/
+    views/       thin API views, one module per area
+    models.py    every table (managed = False: the schema is the migrations', see §9)
+    requests.py  resources.py  services.py  policies.py  scope.py  enums.py  errors.py
+    <feature>/   larger modules in their own package (fees/, agents/, examinations/, payroll/ ...)
+    management/commands/   cron jobs and maintenance commands
+    tests/
 ```
 
-Controllers stay thin: **Request → Validation (Form Request) → Service/Action → Response.** Business rules live in services/actions, not controllers. No unnecessary layers.
+Views stay thin: **Request → Validation (request validator) → Service → Response.** Business rules live in services, not views. No unnecessary layers.
 
 ## 9. Database Rules
 
-MySQL via Laravel migrations only — never manually edit the schema as normal process. Every schema change = a migration. Use foreign keys, indexes, unique constraints, transactions (for multi-record writes), correct nullability and data types. Avoid MySQL-specific features that would block a future engine migration.
+PostgreSQL, changed only through the Laravel migrations in `backend/database/migrations/` — never manually edit the schema as normal process. Every schema change = a migration there, plus the matching change to `backend-python/school/models.py`; `manage.py check_models` must pass against the migrated schema. Use foreign keys, indexes, unique constraints, transactions (for multi-record writes), correct nullability and data types. Avoid PostgreSQL-specific features that would block a future engine migration.
 
 Before creating a table, document: purpose, fields (with types/required/default/description/validation/relationship/index/unique), lifecycle. No duplicate tables for the same concept — use relationships.
 
@@ -100,7 +108,7 @@ Nearly every school-owned table carries `school_id` (students, teachers, staff, 
 
 ## 11. Authentication & Roles
 
-Laravel Sanctum (or equivalent secure token auth): login, logout, token/session management, password reset, user activation/deactivation, auth middleware. Never store plaintext passwords, never return password hashes via API, never log passwords/tokens/authorization headers/credentials.
+Sanctum-compatible bearer tokens (or equivalent secure token auth): login, logout, token/session management, password reset, user activation/deactivation, auth middleware. Never store plaintext passwords, never return password hashes via API, never log passwords/tokens/authorization headers/credentials.
 
 **Roles:** `SUPER_ADMIN`, `SCHOOL_ADMIN`, `HOD`, `TEACHER`, `STAFF`, `TRANSPORT_MANAGER`, `ACCOUNTANT`, and the bus crew `DRIVER` / `BUS_ATTENDANT` (mobile + passcode sign-in). (Future, out of scope for now: `PARENT`, `STUDENT`.)
 
@@ -114,7 +122,7 @@ Consistent response shape. Errors carry an error code, human-readable message, a
 { "code": "ATTENDANCE_ALREADY_SUBMITTED", "message": "Attendance has already been submitted.", "details": {} }
 ```
 
-Never expose SQL errors, stack traces, or internal implementation details. Every API validates input via Laravel Form Requests (required fields, types, dates, IDs, enums, email, mobile, max lengths, date ranges, relationships) — frontend validation is UX only, backend validation is mandatory. Never return unlimited collections — paginate lists (students, teachers, staff, attendance history, leave, payments, SMS logs, audit logs, reports); search/filter/sort happen server-side.
+Never expose SQL errors, stack traces, or internal implementation details. Every API validates input via request validators (required fields, types, dates, IDs, enums, email, mobile, max lengths, date ranges, relationships) — frontend validation is UX only, backend validation is mandatory. Never return unlimited collections — paginate lists (students, teachers, staff, attendance history, leave, payments, SMS logs, audit logs, reports); search/filter/sort happen server-side.
 
 ## 13. Audit Logging
 
@@ -126,14 +134,14 @@ Attendance/transport code never depends directly on a specific SMS provider (Twi
 
 ## 15. Background Processing
 
-Don't block important user operations on slow work (SMS, push, bulk imports, large reports, payroll). Prefer Laravel queues/cron where the cPanel host supports them; otherwise design an explicit cPanel-compatible fallback (don't assume AWS/Docker infra).
+Don't block important user operations on slow work (SMS, push, bulk imports, large reports, payroll). Prefer the database queue and cron where the cPanel host supports them; otherwise design an explicit cPanel-compatible fallback (don't assume AWS/Docker infra).
 
 ## 16. Testing Is Mandatory
 
 A feature is not done because the screen works. Required: DB + API + authorization + Flutter all work, **and** unit tests, integration/API tests, and important UI tests pass — actually executed, never claimed without running them.
 
-- **Laravel unit tests:** services, actions, business rules, calculations, authorization logic, helpers — no real DB needed.
-- **Laravel feature/integration tests:** dedicated test DB only (never dev/staging/prod) — API validation, auth, authorization, relationships, CRUD, school isolation, transactions, workflows.
+- **Python unit tests:** services, actions, business rules, calculations, authorization logic, helpers — no real DB needed.
+- **Python API/integration tests (Django test runner):** dedicated test DB only (never dev/staging/prod) — API validation, auth, authorization, relationships, CRUD, school isolation, transactions, workflows.
 - **Flutter unit tests:** repositories, ViewModels/Notifiers, validators, mappers, calculations — mock API deps.
 - **Flutter widget tests:** loading/empty/error/success states, form validation, button states, navigation, permission-dependent UI.
 - **Flutter integration tests:** critical workflows (Admin: login→students→add student; Teacher: login→attendance→submit; HOD: login→teaching reports→review; Staff: login→leave→submit; Admin: login→leave→approve; Transport: login→trip→board/drop→end; Super Admin: login→schools→payment→receipt).
@@ -172,7 +180,7 @@ Core entities appear as their phase is implemented — don't create all tables u
 
 ## 18. Feature Development Process (every feature)
 
-1. Understand requirements → 2. Inspect existing code → 3. Find reusable components → 4. Define DB changes → 5. Define relationships → 6. Define API endpoints → 7. Define authorization → 8. Define validation → 9. Define business rules → 10. Write test plan → 11. Implement Laravel backend → 12. Run backend tests → 13. Implement Flutter data layer → 14. Implement Flutter state management → 15. Implement Flutter UI → 16. Run Flutter tests → 17. Run integration tests → 18. Check formatting/static analysis → 19. Review security → 20. Report completion.
+1. Understand requirements → 2. Inspect existing code → 3. Find reusable components → 4. Define DB changes → 5. Define relationships → 6. Define API endpoints → 7. Define authorization → 8. Define validation → 9. Define business rules → 10. Write test plan → 11. Implement Python backend → 12. Run backend tests → 13. Implement Flutter data layer → 14. Implement Flutter state management → 15. Implement Flutter UI → 16. Run Flutter tests → 17. Run integration tests → 18. Check formatting/static analysis → 19. Review security → 20. Report completion.
 
 **Before coding**, give a short plan (not an essay):
 
@@ -201,7 +209,7 @@ MIGRATIONS / KNOWN LIMITATIONS / NEXT RECOMMENDED STEP
 
 Never silently swallow errors (no empty `catch {}`) — log technical detail, map to an application error, show a user-friendly message, preserve debug info without leaking secrets.
 
-Prefer readable code, small functions, meaningful names, reusable components, clear responsibilities. Avoid giant files, duplicated logic, magic numbers, hardcoded URLs/credentials, unnecessary abstractions, premature optimization. **Coding structure should be standard and idiomatic Laravel/Flutter — human-readable over clever.** Don't refactor unrelated code while implementing a feature.
+Prefer readable code, small functions, meaningful names, reusable components, clear responsibilities. Avoid giant files, duplicated logic, magic numbers, hardcoded URLs/credentials, unnecessary abstractions, premature optimization. **Coding structure should be standard and idiomatic Django/Flutter — human-readable over clever.** Don't refactor unrelated code while implementing a feature.
 
 ## 20. Don't Destroy Existing Functionality
 
@@ -209,7 +217,7 @@ Before modifying existing code: understand how it works, find its tests, identif
 
 ## 21. Security Checklist (every feature)
 
-Authentication, authorization, school isolation, input validation, SQL-injection protection via Eloquent/query builder, file-upload validation, sensitive-data protection, audit requirements, rate limiting where applicable, no error/stack-trace leakage.
+Authentication, authorization, school isolation, input validation, SQL-injection protection via the Django ORM, file-upload validation, sensitive-data protection, audit requirements, rate limiting where applicable, no error/stack-trace leakage.
 
 ## 22. Performance Checklist (every list API)
 
@@ -217,7 +225,7 @@ Pagination, filtering, sorting, appropriate indexes, no obvious N+1 queries, onl
 
 ## 23. Definition of Done
 
-Requirement implemented · migration complete · Eloquent model + relationships complete · backend validation + authorization complete · API implemented + documented · backend tests added and passing · Flutter repository/ViewModel/UI implemented (loading/empty/error states) · widget tests added · integration tests added where required · formatting/static analysis passed · security reviewed · nothing unrelated broken · docs updated.
+Requirement implemented · migration complete · Django model + relationships complete (and `check_models` passing) · backend validation + authorization complete · API implemented + documented · backend tests added and passing · Flutter repository/ViewModel/UI implemented (loading/empty/error states) · widget tests added · integration tests added where required · formatting/static analysis passed · security reviewed · nothing unrelated broken · docs updated.
 
 ## 24. Golden Rule
 

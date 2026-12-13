@@ -1,6 +1,6 @@
 # eduTrack
 
-A multi-nation School Management System: Laravel REST API + MySQL backend, Flutter (Android + Web) frontend.
+A multi-nation School Management System: Python (Django + DRF) REST API on PostgreSQL, Flutter (Android + Web) frontend.
 
 Development follows the phase-by-phase process defined in [CLAUDE.md](CLAUDE.md) — read that first. It is
 the governing spec for this repo: scope, architecture rules, the multi-nation currency model, and the
@@ -9,7 +9,8 @@ full phase plan (Phase 0 → Phase 22).
 ## Repository layout
 
 ```
-backend/            Laravel API (PHP 8.3+, MySQL, Sanctum, /api/v1/*)
+backend-python/     The API (Django + DRF, PostgreSQL, /api/v1/*)
+backend/            Laravel install kept only to run the database migrations
 frontend/            Flutter app (Android + Web, Riverpod, Dio, go_router)
 docs/prototype/       HTML UI/product reference the Flutter app follows
 scripts/              Local dev helper scripts
@@ -18,25 +19,22 @@ CLAUDE.md            Master development spec — read this first
 
 ## Local setup
 
-### Backend (`backend/`)
+### Database (`backend/`)
 
-1. MySQL must be running locally. On this machine it isn't a registered Windows service (no admin
-   rights when it was set up), so start it manually:
-   ```
-   powershell -File scripts\start-mysql.ps1
-   ```
-   It listens on `127.0.0.1:3307` (not the standard 3306 — see the note in `backend/.env`). On a normal
-   machine with MySQL properly installed as a service, this would just be the default 3306; adjust
-   `DB_PORT` in `backend/.env` accordingly.
-2. `composer install` (already run for the initial setup)
-3. Copy `.env.example` to `.env` and fill in real values if setting up fresh (an `.env` already exists
-   for this machine's local dev database — see the credentials handed off separately, not committed).
-4. `php artisan migrate`
-5. `php artisan db:seed` (creates `test@example.com` / `password` for local testing)
-6. `php artisan serve` — API available at `http://localhost:8000/api/v1/`
+The schema belongs to the Laravel migrations in `backend/database/migrations/`; nothing else in
+`backend/` is used. PostgreSQL runs on `127.0.0.1:5433` locally (`scripts\start-postgres.ps1`).
 
-Run backend tests: `php artisan test` (uses the dedicated `edutrack_testing` database via
-`.env.testing`, never the dev database). Check formatting: `vendor/bin/pint`.
+1. `composer install` (PHP 8.3+ with `pdo_pgsql`)
+2. Copy `.env.example` to `.env` and point it at the local PostgreSQL
+3. `php artisan migrate --database=pgsql`
+
+### API (`backend-python/`)
+
+1. `pip install -r requirements.txt`
+2. `python manage.py runserver 8000` — API at `http://localhost:8000/api/v1/`
+
+Run the tests: `python manage.py test`. After a migration, `python manage.py check_models` proves the
+models still describe the tables.
 
 ### Frontend (`frontend/`)
 
@@ -49,6 +47,5 @@ Run tests: `flutter test`. Check formatting/analysis: `dart format lib test` and
 
 ## Status
 
-Phase 0 (Foundation) complete: Laravel + Flutter skeletons wired together, working login and
-authenticated `GET /api/v1/me`, both with passing automated tests. See [CLAUDE.md](CLAUDE.md) for the
-full phase plan — work proceeds one phase at a time.
+Live at school365ai.com. The phase plan and what each phase built are in [CLAUDE.md](CLAUDE.md) and
+`docs/`.

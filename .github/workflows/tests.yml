@@ -1,10 +1,8 @@
 name: Tests
 
-# Phase M4 of docs/python-migration.md: the suite runs against MySQL *and*
-# PostgreSQL on every commit. Until the Python rewrite lands, that is the whole
-# guarantee that the two databases behave the same - and the differences that
-# matter here are silent ones, which is precisely why a person remembering to
-# run `composer test:both` is not good enough.
+# The API is the Python backend (backend-python/). backend/ is a Laravel
+# install kept only to run the database migrations, so the Python job builds
+# the real schema with them and checks the models against it.
 
 on:
   push:
@@ -19,136 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (${{ matrix.database }})
-    runs-on: ubuntu-latest
-
-    strategy:
-      # Both databases always report, so a failure on one cannot hide the
-      # result on the other - knowing whether a break is PostgreSQL-specific is
-      # most of the diagnosis.
-      fail-fast: false
-      matrix:
-        include:
-          - database: MySQL
-            connection: mysql
-            phpunit: phpunit.xml
-          - database: PostgreSQL
-            connection: pgsql
-            phpunit: phpunit.pgsql.xml
-
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: edutrack_testing
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: edutrack_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd=pg_isready
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-
-    defaults:
-      run:
-        working-directory: backend
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          # pdo_pgsql is the one that is easy to forget: without it the
-          # PostgreSQL leg fails at connection time with a driver error that
-          # reads like a configuration mistake.
-          extensions: mbstring, pdo_mysql, pdo_pgsql, bcmath, intl
-          coverage: none
-
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: Prepare the application
-        # .env.testing is not committed - it carries local credentials - and
-        # nothing here needs to write one. Laravel's dotenv does not overwrite
-        # a variable that is already set, so the real environment variables on
-        # the test step below win over anything in .env. That is a good deal
-        # less fragile than editing files in a shell step.
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-
-      - name: Test against ${{ matrix.database }}
-        env:
-          APP_ENV: testing
-          # The drivers a test run needs. .env.example describes a *running*
-          # instance, where cache, sessions and the queue all live in the
-          # database - and under RefreshDatabase that means a queue whose jobs
-          # never run. Messages then sit at "queued" where the tests expect
-          # "sent", which is exactly how the first CI run failed.
-          CACHE_STORE: array
-          SESSION_DRIVER: array
-          QUEUE_CONNECTION: sync
-          BROADCAST_CONNECTION: 'null'
-          MAIL_MAILER: array
-          BCRYPT_ROUNDS: '4'
-          # Set per leg rather than left to phpunit.pgsql.xml's force="true".
-          # A real environment variable beat that override, so the PostgreSQL
-          # leg quietly ran against MySQL - passing or failing on a database it
-          # was not testing, which is worse than failing honestly.
-          DB_CONNECTION: ${{ matrix.connection }}
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: edutrack_testing
-          DB_USERNAME: root
-          DB_PASSWORD: root
-          PG_HOST: 127.0.0.1
-          PG_PORT: 5432
-          PG_DATABASE: edutrack_test
-          PG_USERNAME: postgres
-          PG_PASSWORD: postgres
-        # phpunit.pgsql.xml overrides DB_CONNECTION with force="true", which is
-        # what points this at PostgreSQL. See M1 in docs/python-migration.md.
-        #
-        # The output is copied into the job summary as well as the log, because
-        # the log needs a token to read even on a public repository - so a
-        # failure here was, briefly, undiagnosable from outside.
-        run: |
-          set -o pipefail
-          php artisan test -c ${{ matrix.phpunit }} 2>&1 | tee test-output.txt
-
-      - name: Report what happened
-        if: always()
-        run: |
-          {
-            echo "## ${{ matrix.database }}"
-            echo ""
-            echo '```'
-            tail -c 3000 test-output.txt || echo "no output captured"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      # An annotation as well, because that is the one place the output can be
-      # read without a token - the log and the job summary both need one, which
-      # made a red build undiagnosable from anywhere but a browser.
-      - name: Surface the failure as an annotation
-        if: failure()
-        run: echo "::error title=${{ matrix.database }} output::$(tail -c 4000 test-output.txt 2>/dev/null | awk '{printf "%s%%0A", $0}')"
-
   python:
     name: Python backend
     runs-on: ubuntu-latest

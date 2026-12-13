@@ -1,8 +1,9 @@
 # The Python backend
 
 Phase M7 onward of [../docs/python-migration.md](../docs/python-migration.md).
-Django + DRF, replacing `backend/` — eventually. Until then both run, and
-nothing here assumes it owns the database or the port.
+Django + DRF. This is the API; the old Laravel API in `backend/` was retired and its code removed on
+2026-12-13. `backend/` now only runs the database migrations, so the schema is still Laravel's
+(every model is `managed = False`).
 
 ## What exists so far
 
