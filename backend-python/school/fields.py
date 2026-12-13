@@ -54,6 +54,11 @@ def as_utc(value: dt.datetime | None) -> dt.datetime | None:
 class UtcDateTimeField(models.DateTimeField):
     """A DateTimeField that knows a naive column holds UTC."""
 
+    # Slice S2 of docs/schema-to-python.md gives this field the column type
+    # the real schema has ("timestamp(0) without time zone"), together with
+    # building the test database from the migrations: the tests that assume
+    # microseconds have to be dealt with in the same change.
+
     def from_db_value(self, value, expression, connection):
         return as_utc(value)
 

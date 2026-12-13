@@ -1,8 +1,8 @@
 """The help centre's first articles and the blog's first drafts
 (docs/seo.md, S5).
 
-They live as Markdown files in backend/database/content/site-pages and are
-inserted once by a Laravel migration, past every rule the editor applies.
+They live as Markdown files in backend-python/school/starter_content/site-pages and are
+inserted once by migration 0002_starter_content, past every rule the editor applies.
 So the files are checked here against those same rules - an address the
 editor would refuse, or a link that goes nowhere, is caught before it is
 inserted where nobody would notice.
@@ -17,7 +17,7 @@ from django.test import SimpleTestCase
 
 from school import site_pages
 
-CONTENT = Path(__file__).resolve().parents[3] / "backend" / "database" / "content" / "site-pages"
+CONTENT = Path(__file__).resolve().parents[1] / "starter_content" / "site-pages"
 # Three more posts, published by their own migration (2026-11-07).
 NOVEMBER_POSTS = CONTENT.parent / "site-pages-2026-11"
 FRONT = re.compile(r"\A---\n(.*?)\n---\n(.*)\Z", re.S)

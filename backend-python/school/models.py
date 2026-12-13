@@ -1,10 +1,10 @@
-"""The tables, described - not owned.
+"""The tables.
 
-Every one of these already exists. Laravel's migrations created them, and M1
-proved the PostgreSQL schema identical to MySQL's across 40 tables and 399
-columns, so there is nothing here for Django to build. `managed = False` on all
-of them says exactly that: Django reads and writes rows, and the database's own
-constraints remain the authority on shape.
+Laravel's migrations built every one of these. Since 2026-12-13 Django owns
+them: `school/migrations/0001_baseline` recreates that schema exactly (from a
+dump, not from these classes), and every later change is a Django migration
+generated from an edit here (docs/schema-to-python.md). So a change to a model
+is a change to the database - run `makemigrations` and review what it writes.
 
 Which is also why every relation is DO_NOTHING. The foreign keys carry their
 own ON DELETE rules, set by the migrations and enforced by PostgreSQL;
@@ -51,7 +51,6 @@ class AcademicYear(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'academic_years'
         unique_together = (('school', 'name'),)
 
@@ -74,7 +73,6 @@ class AcademicTerm(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'academic_terms'
         unique_together = (('academic_year', 'name'), ('academic_year', 'sequence_number'))
 
@@ -96,7 +94,6 @@ class AuditLog(models.Model):
     created_at = UtcDateTimeField()
 
     class Meta:
-        managed = False
         db_table = 'audit_logs'
 
 
@@ -124,7 +121,6 @@ class Announcement(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'announcements'
 
 class Assessment(models.Model):
@@ -161,7 +157,6 @@ class Assessment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'assessments'
 
     def is_draft(self) -> bool:
@@ -189,7 +184,6 @@ class AssessmentMark(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'assessment_marks'
         unique_together = (('assessment', 'student'),)
 
@@ -208,7 +202,6 @@ class Attendance(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'attendances'
         unique_together = (('class_section', 'student', 'attendance_date'),)
 
@@ -222,7 +215,6 @@ class ClassSection(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'class_sections'
         unique_together = (('school_class', 'name'),)
 
@@ -248,7 +240,6 @@ class CommunicationSetting(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'communication_settings'
 
 class DailyTeachingReport(models.Model):
@@ -278,7 +269,6 @@ class DailyTeachingReport(models.Model):
     returned_by = models.ForeignKey('User', models.DO_NOTHING, db_column='returned_by', related_name='dailyteachingreports_returned_by_set', blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'daily_teaching_reports'
         unique_together = (('timetable_entry', 'report_date'),)
 
@@ -291,7 +281,6 @@ class Department(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'departments'
         unique_together = (('school', 'name'),)
 
@@ -314,7 +303,6 @@ class Driver(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'drivers'
         unique_together = (('school', 'licence_number'),)
 
@@ -339,7 +327,6 @@ class EarlyAccessRequest(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'early_access_requests'
 
 
@@ -361,7 +348,6 @@ class FeeHead(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_heads'
         unique_together = (('school', 'name'),)
 
@@ -388,7 +374,6 @@ class FeeStructure(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_structures'
         unique_together = (
             ('academic_year', 'school_class', 'fee_head'),
@@ -410,7 +395,6 @@ class FeeInstallment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_installments'
         unique_together = (('fee_structure', 'sequence'),)
 
@@ -458,7 +442,6 @@ class StudentFeeDue(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'student_fee_dues'
         unique_together = (('student', 'fee_installment'),)
 
@@ -489,7 +472,6 @@ class FeeConcession(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_concessions'
 
 
@@ -540,7 +522,6 @@ class FeeReceipt(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_receipts'
         unique_together = (('school', 'receipt_number'),)
 
@@ -559,7 +540,6 @@ class FeeReceiptAllocation(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_receipt_allocations'
         unique_together = (('fee_receipt', 'student_fee_due'),)
 
@@ -601,7 +581,6 @@ class OfflineFeePayment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'offline_fee_payments'
 
 
@@ -625,7 +604,6 @@ class Agent(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'agents'
 
 
@@ -651,7 +629,6 @@ class AgentSchoolAssignment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'agent_school_assignments'
 
 
@@ -683,7 +660,6 @@ class AgentCommission(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'agent_commissions'
 
 
@@ -714,7 +690,6 @@ class AgentPayoutRequest(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'agent_payout_requests'
 
 
@@ -736,7 +711,6 @@ class AgentNotice(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'agent_notices'
 
 
@@ -753,7 +727,6 @@ class AgentSettings(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'agent_settings'
 
 
@@ -786,7 +759,6 @@ class StudentFeeCredit(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'student_fee_credits'
 
 
@@ -807,7 +779,6 @@ class StudentTermRemark(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'student_term_remarks'
         unique_together = (('student', 'academic_term'),)
 
@@ -838,7 +809,6 @@ class CompanyProfile(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'company_profiles'
 
 
@@ -854,7 +824,6 @@ class FeeReceiptSequence(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_receipt_sequences'
         unique_together = (('school', 'academic_year'),)
 
@@ -877,7 +846,6 @@ class FeeReminderLog(models.Model):
     created_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'fee_reminder_logs'
         unique_together = (('school', 'guardian_key', 'kind', 'reminder_date'),)
 
@@ -903,7 +871,6 @@ class GradeScale(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'grade_scales'
         unique_together = (('school', 'name'),)
 
@@ -930,7 +897,6 @@ class GradeBand(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'grade_bands'
         unique_together = (('grade_scale', 'label'),)
 
@@ -946,7 +912,6 @@ class Holiday(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'holidays'
 
 class Message(models.Model):
@@ -983,7 +948,6 @@ class Message(models.Model):
     subject = models.CharField(max_length=150, blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'messages'
 
     def event_label(self) -> str:
@@ -1012,7 +976,6 @@ class AttendantCredential(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'attendant_credentials'
 
 
@@ -1030,7 +993,6 @@ class AttendantDevice(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'attendant_devices'
 
 
@@ -1053,7 +1015,6 @@ class Guardian(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'guardians'
         unique_together = (('school', 'login_mobile'),)
 
@@ -1071,7 +1032,6 @@ class GuardianStudent(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'guardian_student'
         unique_together = (('guardian', 'student'),)
 
@@ -1097,7 +1057,6 @@ class FamilyCredential(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'family_credentials'
         unique_together = (('school', 'login_mobile'),)
 
@@ -1116,7 +1075,6 @@ class FamilyDevice(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'family_devices'
 
 
@@ -1142,7 +1100,6 @@ class AbsenceNote(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'absence_notes'
 
 
@@ -1167,7 +1124,6 @@ class CallRequest(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'call_requests'
 
 
@@ -1185,7 +1141,6 @@ class AnnouncementReply(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'announcement_replies'
         unique_together = (('announcement', 'student'),)
 
@@ -1207,7 +1162,6 @@ class FamilyNotificationSetting(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'family_notification_settings'
 
 
@@ -1229,7 +1183,6 @@ class TransportTripLocation(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'transport_trip_locations'
 
 
@@ -1248,7 +1201,6 @@ class ModuleSetting(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'module_settings'
         unique_together = (('school', 'module'),)
 
@@ -1266,7 +1218,6 @@ class RolePermission(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'role_permissions'
         unique_together = (('role', 'module'),)
 
@@ -1293,7 +1244,6 @@ class MailSetting(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'mail_settings'
 
 class MarketingContent(models.Model):
@@ -1322,7 +1272,6 @@ class MarketingContent(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'marketing_content'
 
 
@@ -1364,7 +1313,6 @@ class SitePage(models.Model):
     published_cover_path = models.CharField(max_length=255, blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'site_pages'
 
 
@@ -1379,7 +1327,6 @@ class MessageTemplate(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'message_templates'
         unique_together = (('school', 'event'),)
 
@@ -1399,7 +1346,6 @@ class WhatsappTemplate(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'whatsapp_templates'
         unique_together = (('school', 'event'),)
 
@@ -1415,7 +1361,6 @@ class PasswordResetToken(models.Model):
     created_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'password_reset_tokens'
 
 class Payment(models.Model):
@@ -1440,7 +1385,6 @@ class Payment(models.Model):
     receipt_sent_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'payments'
 
 
@@ -1462,7 +1406,6 @@ class PaymentItem(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'payment_items'
         ordering = ('position', 'id')
 
@@ -1484,7 +1427,6 @@ class PayrollRun(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'payroll_runs'
         unique_together = (('school', 'year', 'month'),)
 
@@ -1519,7 +1461,6 @@ class Payslip(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'payslips'
         unique_together = (('payroll_run', 'staff_profile'),)
 
@@ -1543,7 +1484,6 @@ class PayslipLine(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'payslip_lines'
 
 
@@ -1577,7 +1517,6 @@ class StaffAdvance(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'staff_advances'
 
 
@@ -1595,7 +1534,6 @@ class Period(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'periods'
         unique_together = (('school', 'day_shape', 'period_number'),)
 
@@ -1613,7 +1551,6 @@ class SchoolBreak(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'school_breaks'
 
 
@@ -1644,7 +1581,6 @@ class PersonalAccessToken(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'personal_access_tokens'
 
 class QueuedJob(models.Model):
@@ -1671,7 +1607,6 @@ class QueuedJob(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'queued_jobs'
 
 class SalaryComponent(models.Model):
@@ -1685,7 +1620,6 @@ class SalaryComponent(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'salary_components'
         unique_together = (('salary_profile', 'type', 'name'),)
 
@@ -1710,7 +1644,6 @@ class SalaryProfile(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'salary_profiles'
 
 
@@ -1755,7 +1688,6 @@ class School(models.Model):
     setup_guide_closed_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'schools'
 
     def is_branch(self) -> bool:
@@ -1771,7 +1703,6 @@ class SchoolClass(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'school_classes'
         unique_together = (('academic_year', 'name'),)
 
@@ -1789,7 +1720,6 @@ class StaffAttendance(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'staff_attendances'
         unique_together = (('staff_profile', 'attendance_date'),)
 
@@ -1809,7 +1739,6 @@ class StaffLeave(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'staff_leaves'
 
 class BiometricDevice(models.Model):
@@ -1838,7 +1767,6 @@ class BiometricDevice(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'biometric_devices'
 
 
@@ -1871,7 +1799,6 @@ class BiometricPunch(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'biometric_punches'
         unique_together = (('school', 'biometric_user_id', 'punched_at'),)
 
@@ -1892,7 +1819,6 @@ class StaffProfile(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'staff_profiles'
         unique_together = (('school', 'employee_id'), ('school', 'biometric_user_id'))
 
@@ -1924,7 +1850,6 @@ class Student(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'students'
         unique_together = (('school', 'admission_number'),)
 
@@ -1962,7 +1887,6 @@ class StudentEnrollment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'student_enrollments'
         unique_together = (('student', 'academic_year'),)
 
@@ -1994,7 +1918,6 @@ class PromotionBatch(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'promotion_batches'
 
 
@@ -2011,7 +1934,6 @@ class StudentTransportAssignment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'student_transport_assignments'
 
 class Subject(models.Model):
@@ -2027,7 +1949,6 @@ class Subject(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'subjects'
         unique_together = (('school', 'code'),)
 
@@ -2043,7 +1964,6 @@ class SyllabusTopic(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'syllabus_topics'
         unique_together = (('subject', 'class_level', 'sequence_number'),)
 
@@ -2058,7 +1978,6 @@ class SyllabusTopicProgress(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'syllabus_topic_progress'
         unique_together = (('syllabus_topic', 'class_section'),)
 
@@ -2074,7 +1993,6 @@ class TimetableEntry(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'timetable_entries'
         unique_together = (('class_section', 'period', 'day_of_week'),)
 
@@ -2111,7 +2029,6 @@ class TransportRoute(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'transport_routes'
         unique_together = (('school', 'name'),)
 
@@ -2137,7 +2054,6 @@ class BusStop(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'bus_stops'
         unique_together = (('school', 'name'),)
 
@@ -2159,7 +2075,6 @@ class TransportStop(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'transport_stops'
         unique_together = (('route', 'sequence_number'), ('route', 'name'),)
 
@@ -2180,7 +2095,6 @@ class TransportTrip(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'transport_trips'
 
 class TransportTripEvent(models.Model):
@@ -2203,7 +2117,6 @@ class TransportTripEvent(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'transport_trip_events'
 
 class TransportTripRider(models.Model):
@@ -2220,7 +2133,6 @@ class TransportTripRider(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'transport_trip_riders'
         unique_together = (('trip', 'student'),)
 
@@ -2249,7 +2161,6 @@ class User(models.Model):
     locked_until = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'users'
 
     # -- behaviour, ported from the Eloquent User model --------------------
@@ -2320,7 +2231,6 @@ class Vehicle(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'vehicles'
         unique_together = (('school', 'registration_number'),)
 
@@ -2341,7 +2251,6 @@ class DeviceToken(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'device_tokens'
 
 
@@ -2360,7 +2269,6 @@ class AnalyticsSchoolDay(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'analytics_school_days'
         unique_together = (('school', 'snapshot_date'),)
 
@@ -2386,7 +2294,6 @@ class AnalyticsSchoolFeeDay(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'analytics_school_fee_days'
         unique_together = (('school', 'snapshot_date', 'currency_code'),)
 
@@ -2416,7 +2323,6 @@ class DemoRequest(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'demo_requests'
 
 
@@ -2436,7 +2342,6 @@ class PlatformMessaging(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'platform_messaging'
 
 
@@ -2455,7 +2360,6 @@ class PlatformWhatsappTemplate(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'platform_whatsapp_templates'
 
     def parameter_names(self) -> list[str]:
@@ -2492,7 +2396,6 @@ class Examination(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'examinations'
         unique_together = (('school', 'academic_year', 'name'),)
 
@@ -2512,7 +2415,6 @@ class ExaminationPaper(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'examination_papers'
         unique_together = (('examination', 'school_class', 'subject'),)
 
@@ -2533,7 +2435,6 @@ class ExaminationVersion(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'examination_versions'
         unique_together = (('examination', 'version'),)
 
@@ -2554,7 +2455,6 @@ class ExaminationException(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'examination_exceptions'
         unique_together = (('examination', 'student'),)
 
@@ -2575,7 +2475,6 @@ class AttendanceWarning(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'attendance_warnings'
 
 
@@ -2599,7 +2498,6 @@ class AnnouncementAttachment(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'announcement_attachments'
 
 
@@ -2615,7 +2513,6 @@ class TeachingReportPhoto(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'teaching_report_photos'
 
 
@@ -2641,7 +2538,6 @@ class GuardianInvite(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'guardian_invites'
 
 
@@ -2660,7 +2556,6 @@ class PtmMeeting(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'ptm_meetings'
 
 
@@ -2675,7 +2570,6 @@ class PtmMeetingSection(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'ptm_meeting_sections'
         unique_together = (('ptm_meeting', 'class_section'),)
 
@@ -2694,7 +2588,6 @@ class PtmSlot(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'ptm_slots'
         unique_together = (('ptm_meeting', 'class_section', 'starts_at'),)
 
@@ -2712,7 +2605,6 @@ class PtmBooking(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'ptm_bookings'
         unique_together = (('ptm_meeting', 'student'),)
 
@@ -2733,7 +2625,6 @@ class GalleryEvent(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'gallery_events'
 
 
@@ -2751,5 +2642,4 @@ class GalleryPhoto(models.Model):
     updated_at = UtcDateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
         db_table = 'gallery_photos'

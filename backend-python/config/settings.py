@@ -219,9 +219,11 @@ DATABASES = {
     }
 }
 
-# The models are unmanaged, so the default runner would build no tables at all
-# and every test would fail on a table that is not there. See
-# config/test_runner.py - it flips `managed` for the run and puts it back.
+# Until slice S2 of docs/schema-to-python.md, the test database is still built
+# from the models rather than by running the migrations. (The runner below is
+# a no-op now that every model is managed; S2 removes both.)
+if TESTING:
+    MIGRATION_MODULES = {"school": None}
 TEST_RUNNER = "config.test_runner.UnmanagedModelTestRunner"
 
 AUTH_PASSWORD_VALIDATORS = []

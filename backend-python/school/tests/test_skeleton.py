@@ -80,23 +80,23 @@ class TheSchemaIsDescribed(TestCase):
 
         self.assertEqual(110, len(list(apps.get_app_config("school").get_models())))
 
-    def test_django_does_not_own_the_tables(self):
-        # The whole reason check_models exists. If this ever passes with
-        # managed=True outside a test run, Django has been given authority over
-        # a schema Laravel is still migrating, and the two will diverge without
-        # anybody noticing until a deploy.
+    def test_django_owns_every_table_and_the_baseline_builds_them_all(self):
+        # Since docs/schema-to-python.md S1 the migrations in school/migrations
+        # own the schema. Every model is managed, and every model's table is
+        # one the baseline creates - a model with no table behind it would only
+        # fail at the first query that touched it.
+        import re
+        from pathlib import Path
+
         from django.apps import apps
 
-        # Inside a test run the runner flips these deliberately, so the honest
-        # assertion is about the source rather than the live attribute.
-        with open(models.__file__, encoding="utf-8") as f:
-            declarations = [line for line in f if line.strip() == "managed = False"]
+        found = list(apps.get_app_config("school").get_models())
+        baseline = (Path(models.__file__).parent / "migrations" / "0001_baseline.sql").read_text(encoding="utf-8")
+        created = set(re.findall(r"^CREATE TABLE public\.(\w+) \(", baseline, re.M))
 
-        self.assertEqual(
-            110,
-            len(declarations),
-            "every model must declare managed = False; the test runner is the only place that changes it",
-        )
+        self.assertTrue(all(model._meta.managed for model in found))
+        self.assertEqual(110, len(created))
+        self.assertEqual(set(), {model._meta.db_table for model in found} - created)
 
 
 class TheFactoriesBuildASchool(TestCase):
