@@ -19,6 +19,7 @@ nothing: by then these are pages somebody may have edited.
 import re
 from pathlib import Path
 
+from django.conf import settings
 from django.db import migrations
 from django.utils import timezone
 
@@ -87,8 +88,21 @@ BATCHES = (
 
 
 def load(apps, schema_editor):
-    SitePage = apps.get_model("school", "SitePage")
+    # Not in the test database: tests start from an empty site, and any test
+    # that empties the tables would take these pages away from the tests
+    # after it, so their being there would depend on test order.
+    # LoadingTheStarterPages in tests/test_starter_content.py runs
+    # load_pages itself.
+    if settings.TESTING:
+        return
+
+    load_pages(apps.get_model("school", "SitePage"))
+
+
+def load_pages(SitePage) -> int:
+    """Insert the pages whose address is free; how many were inserted."""
     now = timezone.now()
+    inserted = 0
 
     for folder, build in BATCHES:
         for file in sorted((CONTENT / folder).glob("*.md")):
@@ -97,6 +111,9 @@ def load(apps, schema_editor):
                 continue
 
             SitePage.objects.create(slug=meta["slug"], created_at=now, updated_at=now, **build(meta, body, now))
+            inserted += 1
+
+    return inserted
 
 
 class Migration(migrations.Migration):

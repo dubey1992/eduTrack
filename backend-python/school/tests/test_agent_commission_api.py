@@ -14,6 +14,7 @@ import datetime as dt
 from decimal import Decimal
 
 from django.core.cache import cache
+from django.db.models import F
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -215,6 +216,10 @@ class WhatEarns(CommissionTestCase):
     def test_a_payment_recorded_before_the_agent_earns_them_nothing(self):
         other = factories.SchoolFactory(currency_code="INR")
         before = self.pay(self.ANNUAL, school=other)
+        # Recorded a second earlier: timestamps are whole seconds, and a
+        # period covers everything from the second it starts, so a payment and
+        # an assignment in the same second would count as covered.
+        Payment.objects.filter(pk=before["id"]).update(created_at=F("created_at") - dt.timedelta(seconds=1))
         self.assign(school=other)
 
         self.edit(before, notes="Corrected")

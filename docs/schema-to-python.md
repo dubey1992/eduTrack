@@ -1,6 +1,6 @@
 # Schema to Python - plan (2026-12-13)
 
-**Status: approved 2026-12-13 with the three recommended decisions; S1 built 2026-12-13, not deployed.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
+**Status: approved 2026-12-13 with the three recommended decisions; S1 and S2 built 2026-12-13, not deployed.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
 retired Laravel API; `backend/` now exists only to run `php artisan migrate`. This plan moves that one
 remaining job to Django, so PHP, Composer and the 98 MB `vendor/` folder leave the server for good.
 
@@ -71,6 +71,25 @@ script back restores the old path, and the database backup covers the rest.
   saved as due "now" can be stored up to half a second ahead, and a test that runs the queue at once
   finds nothing due. In production the queue runs every minute, so nobody sees it. S2 deals with
   these together with building the test database from the migrations.
+
+## As built - S2
+
+- The test database is built by running the migrations, so every test runs on the real schema, with
+  Laravel's column types. `config/test_runner.py` and the test-only `MIGRATION_MODULES` are gone.
+- `UtcDateTimeField` declares the real column type, `timestamp(0) without time zone`, for any column a
+  later migration adds (decision 3).
+- **What the real schema surfaced, and the fix.** 75 tests failed at first. Most failures came from
+  one cause: Laravel always sent whole seconds, cut down, while Django sent microseconds that
+  PostgreSQL then rounded, sometimes up. A job saved as due "now" could be stored up to half a second
+  in the future. `UtcDateTimeField.get_prep_value` now cuts to the whole second, as Laravel did. That
+  fixes the same small rounding in production, and left 12 failures.
+- One test recorded a payment and assigned an agent in the same second. Whole seconds cannot order
+  those, so the test now records the payment a second earlier, as it means to.
+- 11 tests assumed a website with no pages. The starter pages are data, not schema: `0002` skips
+  them in the test database. Any test that empties the tables would otherwise remove them from the
+  tests after it, making results depend on test order. `LoadingTheStarterPages` runs the loader
+  directly and checks its rules.
+- **Checked:** the Python suite passes twice in a row (4934). `makemigrations --check` finds nothing.
 
 ## Decisions needed
 

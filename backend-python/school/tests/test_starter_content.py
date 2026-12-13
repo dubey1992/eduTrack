@@ -10,12 +10,14 @@ inserted where nobody would notice.
 
 from __future__ import annotations
 
+import importlib
 import re
 from pathlib import Path
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from school import site_pages
+from school.models import SitePage
 
 CONTENT = Path(__file__).resolve().parents[1] / "starter_content" / "site-pages"
 # Three more posts, published by their own migration (2026-11-07).
@@ -126,3 +128,29 @@ class TheNovemberPosts(SimpleTestCase):
         for path in NOVEMBER_POSTS.glob("*.md"):
             with self.subTest(file=path.name):
                 self.assertNotIn(read(path)[0]["slug"], earlier)
+
+
+class LoadingTheStarterPages(TestCase):
+    """What migration 0002 puts in a new database. The migration skips this
+    in the test database (see its `load`), so it is run here directly."""
+
+    def setUp(self):
+        self.migration = importlib.import_module("school.migrations.0002_starter_content")
+
+    def test_help_goes_live_the_first_posts_are_drafts_and_the_later_ones_are_published(self):
+        self.assertEqual(21, self.migration.load_pages(SitePage))
+
+        help_pages = SitePage.objects.filter(kind="help")
+        posts = SitePage.objects.filter(kind="post")
+        self.assertEqual(13, help_pages.count())
+        self.assertEqual(13, help_pages.filter(published_at__isnull=False).count())
+        self.assertEqual(8, posts.count())
+        self.assertEqual(5, posts.filter(published_at__isnull=False).count())
+        self.assertTrue(posts.filter(published_at__isnull=True).exists())
+
+    def test_an_address_already_taken_is_left_alone(self):
+        SitePage.objects.create(slug="reset-your-password", kind="help", title="Our own words", body="Kept.")
+
+        self.assertEqual(20, self.migration.load_pages(SitePage))
+        self.assertEqual("Our own words", SitePage.objects.get(slug="reset-your-password").title)
+        self.assertEqual(0, self.migration.load_pages(SitePage))

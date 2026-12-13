@@ -20,6 +20,8 @@ value comes back already aware and the bug cannot appear. It only shows up
 against a schema Laravel built - which is the exact gap `manage.py
 check_models` exists for, and the exact reason the gate is driven through the
 real app against the real database rather than through the test suite alone.
+(Since 2026-12-13 the test database is built by running the migrations, so it
+has the real column types and this gap is closed - docs/schema-to-python.md.)
 
 So: attach UTC on the way in, once, at the field. Every model, every module,
 without anybody having to remember.
@@ -39,8 +41,7 @@ def as_utc(value: dt.datetime | None) -> dt.datetime | None:
 
     Naive means UTC here - that is the storage convention, not a guess. An
     already-aware value is converted rather than stamped, so this is safe to
-    call twice and safe to call on a column that is `timestamptz` after all
-    (the test database's are).
+    call twice and safe to call on a column that is `timestamptz` after all.
     """
     if value is None:
         return None
@@ -54,10 +55,25 @@ def as_utc(value: dt.datetime | None) -> dt.datetime | None:
 class UtcDateTimeField(models.DateTimeField):
     """A DateTimeField that knows a naive column holds UTC."""
 
-    # Slice S2 of docs/schema-to-python.md gives this field the column type
-    # the real schema has ("timestamp(0) without time zone"), together with
-    # building the test database from the migrations: the tests that assume
-    # microseconds have to be dealt with in the same change.
+    def db_type(self, connection):
+        # Every timestamp column in the schema is Laravel's: whole seconds,
+        # no time zone, holding UTC. A column added by a Django migration is
+        # built the same way, so old and new columns never behave differently
+        # (docs/schema-to-python.md, decision 3).
+        return "timestamp(0) without time zone"
+
+    def get_prep_value(self, value):
+        # Whole seconds, cut down rather than rounded - what Laravel always
+        # sent. Left with its microseconds, PostgreSQL rounds a value to the
+        # nearest second, so a job saved as due "now" could be stored up to
+        # half a second in the future and not be due when asked straight
+        # away. The same cut applies to a value compared in a query, so
+        # "due by now" asks the question the stored value can answer.
+        value = super().get_prep_value(value)
+        if isinstance(value, dt.datetime):
+            return value.replace(microsecond=0)
+
+        return value
 
     def from_db_value(self, value, expression, connection):
         return as_utc(value)
@@ -77,8 +93,8 @@ class LaravelJSONField(models.JSONField):
     a dict and raises `TypeError: the JSON object must be str, bytes or
     bytearray, not dict`.
 
-    Invisible in the test suite, because the test database is built from these
-    models and Django creates `jsonb` there. It only appears against a schema
+    Invisible in the test suite at the time, because the test database was
+    then built from these models and Django creates `jsonb` there. It only appears against a schema
     Laravel built, which is what `manage.py check_models` is for - and is what
     caught it.
 

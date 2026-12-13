@@ -219,12 +219,9 @@ DATABASES = {
     }
 }
 
-# Until slice S2 of docs/schema-to-python.md, the test database is still built
-# from the models rather than by running the migrations. (The runner below is
-# a no-op now that every model is managed; S2 removes both.)
-if TESTING:
-    MIGRATION_MODULES = {"school": None}
-TEST_RUNNER = "config.test_runner.UnmanagedModelTestRunner"
+# The test database is built by running the migrations, so every test runs on
+# the schema production really has - Laravel's column types included - rather
+# than on Django's reading of the models (docs/schema-to-python.md, S2).
 
 AUTH_PASSWORD_VALIDATORS = []
 

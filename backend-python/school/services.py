@@ -3615,10 +3615,9 @@ class TransportRouteService:
         # list carrying it fails outright with "could not identify an
         # equality operator for type json".
         #
-        # No test can catch that, because the test database is built from
-        # the models - where Django's JSONField is `jsonb`, which does have
-        # one - while the real schema is built by Laravel, where it is
-        # `json`. See docs/python-migration.md on what that gap costs.
+        # When this was written no test could catch that: the test database
+        # was built from the models, where Django's JSONField is `jsonb`. It is
+        # now built by the migrations, with the real `json` column.
         #
         # Nothing reads the legs from here anyway: the path job and M3's
         # arrival estimate load the route on its own.
@@ -3719,10 +3718,9 @@ class TransportRouteService:
         if FeeStructure.objects.filter(transport_route_id=route.pk).exists():
             raise HasDependentRecords("This route has a bus fee set up for it. Delete its fees first.")
 
-        # Its stops go with it. The real schema cascades this on its own; it
-        # is spelled out anyway, in one transaction, because the test database
-        # is built from the models and has no ON DELETE CASCADE to lean on -
-        # a delete that only worked against production is not a tested one.
+        # Its stops go with it. The schema cascades this on its own; it is
+        # spelled out anyway, in one transaction, so the delete does not
+        # depend on a database rule nobody reading this code can see.
         with transaction.atomic():
             TransportStop.objects.filter(route_id=route.pk).delete()
             audit.deleted("transport", route)
