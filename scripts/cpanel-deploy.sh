@@ -109,116 +109,22 @@ cd "$REPO/backend-python" || exit 1
 echo "--- backup ---" >> "$LOG"
 "$VENV_BIN/python" manage.py dump_before_migrate >> "$LOG" 2>&1
 
-# `php` on PATH from cron is the CGI wrapper on this host, and a CGI
-# binary answers a command line with "Status: 500 Internal Server Error"
-# and an HTML content-type - which is exactly what the first deploy
-# logged, and is not a Laravel error at all. The CLI binary has to be
-# named explicitly, and its path differs per EasyApache build, so the
-# candidates are tried in turn and the choice is logged.
-echo "--- php ---" >> "$LOG"
-PHP_CLI=""
-
-# Ordered on purpose, and checked by version rather than by existing.
-#
-# Two traps here, both already paid for: `php` on PATH from cron is this
-# host's CGI wrapper, which answers a command line with "Status: 500
-# Internal Server Error" instead of running anything; and /usr/local/bin/php
-# is 8.2 while composer.json requires ^8.3, so the first binary that merely
-# *is* PHP is the wrong one. The composer error that found this was
-# "Root composer.json requires php ^8.3 but your php version (8.2.34)".
-#
-# 8.3 first, not the newest: it is the version the project is built and
-# tested against, and a deploy is the wrong place to discover what 8.5
-# thinks of Laravel.
-for candidate in /opt/cpanel/ea-php83/root/usr/bin/php /opt/alt/php83/usr/bin/php                  /opt/cpanel/ea-php84/root/usr/bin/php /opt/alt/php84/usr/bin/php                  /opt/cpanel/ea-php85/root/usr/bin/php /opt/alt/php85/usr/bin/php                  /usr/local/bin/php /usr/bin/php; do
-  [ -x "$candidate" ] || continue
-
-  # PHP_VERSION_ID is 80300 for 8.3.0 - a number, so no string comparison
-  # decides that "8.10" is older than "8.9".
-  version_id="$("$candidate" -r 'echo PHP_VERSION_ID;' 2>/dev/null)"
-  case "$version_id" in
-    ''|*[!0-9]*) continue ;;
-  esac
-
-  if [ "$version_id" -lt 80300 ]; then
-    echo "skipping $candidate (PHP_VERSION_ID $version_id, need 80300+)" >> "$LOG"
-    continue
-  fi
-
-  # Being new enough is not the same as being able to reach the database.
-  # ea-php83 here is 8.3.35 and has no pdo_pgsql, so artisan got as far as
-  # "could not find driver (Connection: pgsql)" - a Laravel error that
-  # reads like configuration and is actually a missing extension.
-  if ! "$candidate" -m 2>/dev/null | grep -qi '^pdo_pgsql$'; then
-    echo "skipping $candidate ($version_id, no pdo_pgsql)" >> "$LOG"
-    continue
-  fi
-
-  PHP_CLI="$candidate"
-  break
-done
-
-if [ -z "$PHP_CLI" ]; then
-  echo "STOP: no PHP 8.3+ binary with pdo_pgsql. The schema cannot be migrated" >> "$LOG"
-  echo "      until the host installs the PostgreSQL PDO driver for one of them" >> "$LOG"
-  echo "      (ea-php83-php-pgsql, or the alt-php equivalent)." >> "$LOG"
-  exit 1
-fi
-
-echo "php: $PHP_CLI ($("$PHP_CLI" -r 'echo PHP_VERSION;' 2>/dev/null))" >> "$LOG"
-
-# Laravel's vendor/ is gitignored, as it should be, so a fresh clone has
-# no autoloader and `php artisan` dies instantly - printing nothing at
-# all, which is exactly how the first run looked like it had migrated.
-echo "--- composer ---" >> "$LOG"
-cd "$REPO/backend" || exit 1
-
-if [ -f vendor/autoload.php ]; then
-  echo "vendor/ already present" >> "$LOG"
+# The schema belongs to the Django migrations (docs/schema-to-python.md).
+# adopt_schema hands a database Laravel built over to them - once, and only
+# if every column, constraint and index matches the baseline. Until it has,
+# migrate must not run: it would try to create tables that already exist.
+# On a database already on the Django migrations it does nothing.
+if step "adopt schema" "$VENV_BIN/python" manage.py adopt_schema; then
+  step "migrate" "$VENV_BIN/python" manage.py migrate school --noinput
 else
-  # Always the phar, driven by the CLI binary we proved above. The host's
-  # /usr/local/bin/composer is a wrapper that starts PHP in CGI mode, and
-  # composer refuses that outright: "cannot be run safely on non-CLI SAPIs
-  # with register_argc_argv=On". Handing the phar to a real CLI php
-  # sidesteps the wrapper entirely.
-  if [ ! -f "$HOME_DIR/composer.phar" ]; then
-    echo "fetching composer.phar" >> "$LOG"
-    "$PHP_CLI" -r "copy('https://getcomposer.org/composer-stable.phar', '$HOME_DIR/composer.phar');" >> "$LOG" 2>&1
-  fi
-
-  COMPOSER=""
-  if [ -f "$HOME_DIR/composer.phar" ]; then
-    COMPOSER="$PHP_CLI $HOME_DIR/composer.phar"
-  elif [ -f /usr/local/bin/composer ]; then
-    # A last resort, and only through the CLI php for the same reason.
-    COMPOSER="$PHP_CLI /usr/local/bin/composer"
-  fi
-
-  if [ -z "$COMPOSER" ]; then
-    echo "STOP: no composer available" >> "$LOG"
-    exit 1
-  fi
-
-  echo "composer: $COMPOSER" >> "$LOG"
-  # --no-dev: the test packages are not wanted on a live server, and they
-  # are most of the download.
-  $COMPOSER install --no-dev --no-interaction --prefer-dist --optimize-autoloader >> "$LOG" 2>&1
+  echo "SKIPPED: migrate - the schema was not adopted (see above)" >> "$LOG"
 fi
-
-if [ ! -f vendor/autoload.php ]; then
-  echo "STOP: vendor/autoload.php still missing - the next run continues" >> "$LOG"
-  exit 0
-fi
-
-step "migrate (the schema is Laravel's)" "$PHP_CLI" artisan migrate --force
-
-cd "$REPO/backend-python" || exit 1
 
 # Safe to run again: an account that already exists is left untouched, so a
 # password its owner has since changed is never reset back.
 step "super admin" "$VENV_BIN/python" manage.py create_super_admin
 
-# The two backends must agree about the schema they are both looking at.
+# Every model must still describe its table.
 step "check_models" "$VENV_BIN/python" manage.py check_models
 
 # The public website is plain HTML the server writes (docs/seo.md, S2). A

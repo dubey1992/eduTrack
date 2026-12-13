@@ -2,7 +2,7 @@
 
     python manage.py dump_before_migrate
 
-Run by the cPanel deploy step before `php artisan migrate --force`
+Run by the cPanel deploy step before `manage.py migrate`
 (docs/deployment.md). A dump taken after a migration has gone wrong is not a
 backup; this is the one that is.
 
