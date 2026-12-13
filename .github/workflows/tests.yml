@@ -21,12 +21,12 @@ jobs:
     name: Python backend
     runs-on: ubuntu-latest
 
-    # Two different claims, checked separately, because neither substitutes for
-    # the other. `manage.py test` builds a database from the models and proves
-    # they agree with themselves. `check_models` reads a database built by
-    # Laravel's own migrations and proves they agree with Laravel - which is
-    # the one that catches a migration moving underneath them. That second
-    # check is the reason PHP is installed in a job that is otherwise Python.
+    # The schema belongs to the Django migrations (docs/schema-to-python.md).
+    # `manage.py test` builds its database by running them. The steps after it
+    # build a second database the way a deploy does and check it from two
+    # sides: `check_models` reads the tables and proves every model describes
+    # them, and `makemigrations --check` proves no model was changed without a
+    # migration to go with it.
     services:
       postgres:
         image: postgres:16
@@ -63,30 +63,7 @@ jobs:
           PG_PASSWORD: postgres
         run: python manage.py test school --verbosity=2
 
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: mbstring, pdo_pgsql, bcmath, intl
-          coverage: none
-
-      - name: Build the real schema with Laravel's migrations
-        working-directory: backend
-        env:
-          APP_ENV: testing
-          DB_CONNECTION: pgsql
-          PG_HOST: 127.0.0.1
-          PG_PORT: '5432'
-          PG_DATABASE: edutrack_test
-          PG_USERNAME: postgres
-          PG_PASSWORD: postgres
-        run: |
-          composer install --prefer-dist --no-interaction --no-progress
-          cp .env.example .env
-          php artisan key:generate
-          php artisan migrate:fresh --force --database=pgsql
-
-      - name: Check the models still describe those tables
+      - name: Build the schema with the migrations
         working-directory: backend-python
         env:
           PG_HOST: 127.0.0.1
@@ -99,7 +76,42 @@ jobs:
           PG_DATABASE: edutrack_test
           PG_USERNAME: postgres
           PG_PASSWORD: postgres
+        run: python manage.py migrate school --noinput
+
+      - name: Check the models still describe those tables
+        working-directory: backend-python
+        env:
+          PG_HOST: 127.0.0.1
+          DJANGO_SECRET_KEY: ci-only-not-a-secret
+          DJANGO_ENCRYPTION_KEY: "wJ7bC6kq1s0Q9v3bL2mN8xT5yU4rE6dF1gH2jK3lM4o="
+          PG_PORT: '5432'
+          PG_DATABASE: edutrack_test
+          PG_USERNAME: postgres
+          PG_PASSWORD: postgres
         run: python manage.py check_models
+
+      - name: Check every model change has its migration
+        working-directory: backend-python
+        env:
+          PG_HOST: 127.0.0.1
+          DJANGO_SECRET_KEY: ci-only-not-a-secret
+          DJANGO_ENCRYPTION_KEY: "wJ7bC6kq1s0Q9v3bL2mN8xT5yU4rE6dF1gH2jK3lM4o="
+          PG_PORT: '5432'
+          PG_DATABASE: edutrack_test
+          PG_USERNAME: postgres
+          PG_PASSWORD: postgres
+        run: python manage.py makemigrations --check --dry-run
+
+      # Until S4 switches production over, deploys still run Laravel's
+      # migrations, which now stop at the 138 the Django baseline was taken
+      # from. A 139th would change production and never reach the baseline.
+      - name: Check no new Laravel migration was added
+        run: |
+          count=$(ls backend/database/migrations/*.php | wc -l)
+          if [ "$count" -ne 138 ]; then
+            echo "::error::backend/database/migrations has $count files, not 138. Schema changes are Django migrations now (docs/schema-to-python.md)."
+            exit 1
+          fi
 
   frontend:
     name: Frontend

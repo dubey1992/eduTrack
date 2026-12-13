@@ -1,6 +1,6 @@
 # Schema to Python - plan (2026-12-13)
 
-**Status: approved 2026-12-13 with the three recommended decisions; S1 and S2 built 2026-12-13, not deployed.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
+**Status: approved 2026-12-13 with the three recommended decisions; S1, S2 and S3 built 2026-12-13, not deployed.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
 retired Laravel API; `backend/` now exists only to run `php artisan migrate`. This plan moves that one
 remaining job to Django, so PHP, Composer and the 98 MB `vendor/` folder leave the server for good.
 
@@ -90,6 +90,21 @@ script back restores the old path, and the database backup covers the rest.
   tests after it, making results depend on test order. `LoadingTheStarterPages` runs the loader
   directly and checks its rules.
 - **Checked:** the Python suite passes twice in a row (4934). `makemigrations --check` finds nothing.
+
+## As built - S3
+
+- CI no longer installs PHP. The Python job runs the tests, which build their own database from the
+  migrations. It then builds a second database the way a deploy will (`manage.py migrate school`) and
+  checks it three ways:
+  - `check_models`: every model describes its table;
+  - `makemigrations --check`: no model was changed without a migration. Shown to work: adding a
+    field without one fails the step;
+  - no new Laravel migration: `backend/database/migrations` must stay at 138 files.
+- **Until S4 is deployed, make no schema changes at all.** Production still runs Laravel's
+  migrations, so a Django migration would not reach it, and a Laravel one would never reach the
+  baseline. The last check above enforces half of that. S4 makes Django the only route.
+- Checked locally with CI's settings on a fresh database: all four steps pass. The workflow file
+  parses, and its job and step order were confirmed with a YAML parser.
 
 ## Decisions needed
 
