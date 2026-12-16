@@ -1,6 +1,6 @@
 # Schema to Python - plan (2026-12-13)
 
-**Status: approved 2026-12-13 with the three recommended decisions; S1, S2 and S3 built 2026-12-13, not deployed.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
+**Status: approved 2026-12-13 with the three recommended decisions; S1-S4 LIVE 2026-12-13 (b4464bc); S5 (removing `backend/`) next.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
 retired Laravel API; `backend/` now exists only to run `php artisan migrate`. This plan moves that one
 remaining job to Django, so PHP, Composer and the 98 MB `vendor/` folder leave the server for good.
 
@@ -100,11 +100,41 @@ script back restores the old path, and the database backup covers the rest.
   - `makemigrations --check`: no model was changed without a migration. Shown to work: adding a
     field without one fails the step;
   - no new Laravel migration: `backend/database/migrations` must stay at 138 files.
-- **Until S4 is deployed, make no schema changes at all.** Production still runs Laravel's
-  migrations, so a Django migration would not reach it, and a Laravel one would never reach the
-  baseline. The last check above enforces half of that. S4 makes Django the only route.
+- **Until S4 was deployed, no schema changes were allowed.** Production still ran Laravel's
+  migrations, so a Django migration would not have reached it, and a Laravel one would never have
+  reached the baseline. The last check above enforces half of that. Since S4, Django migrations are
+  the only route.
 - Checked locally with CI's settings on a fresh database: all four steps pass. The workflow file
   parses, and its job and step order were confirmed with a YAML parser.
+
+## As built - S4 (live 2026-12-13)
+
+- `manage.py adopt_schema` hands an existing database over to the Django migrations, in one
+  transaction. It takes a fingerprint of every column, constraint and index, leaving out Laravel's
+  plumbing tables and Django's own. It compares that with `0001_baseline.fingerprint.json`, renames
+  any constraint or index whose definition matches but whose name is older, and records `0001` and
+  `0002` as applied. Any other difference stops the hand-over and is reported, with nothing changed.
+  `--check` does all of this and then rolls it back. On a database that was already handed over,
+  it does nothing.
+- `scripts/cpanel-deploy.sh` no longer uses PHP, Composer or `artisan`. After the backup it runs
+  `adopt_schema`, and only if that succeeds does it run `migrate school --noinput`.
+- **Production, 2026-12-13 13:37 IST:**
+  - backup `edutrack-2026-12-13-0807.sql.gz`;
+  - 3 names renamed: one on `analytics_school_fee_days` and two on `examination_papers`. Both were
+    migrations edited after production had run them;
+  - 110 tables matched, and `0001` and `0002` were recorded;
+  - migrate had nothing to apply, and `check_models` passed all 110 models;
+  - the app's self check returned 200.
+- **Incident, from the deploy cron.** The host was unreachable from outside for most of 13 and
+  14 December, so the one-off deploy cron could not be removed. It kept running every minute and
+  took a 6 MB backup each time. After 1,213 runs, on 2026-12-14 at 09:49 IST, the account's 10 GB
+  quota was full, and the API returned 500 until 2026-12-16.
+  - The fix: the 1,211 duplicate backups were deleted. Kept: the one before the hand-over, and the
+    last complete one, `edutrack-2026-12-14-0418.sql.gz`.
+  - The schema and data were not affected. Every run after the first found nothing to adopt and
+    nothing to migrate.
+  - Lesson: the deploy script should not run again for a commit it has already deployed. Then a
+    leftover cron does nothing (proposed, not built).
 
 ## Decisions needed
 
