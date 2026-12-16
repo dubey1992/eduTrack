@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/models/module_access.dart';
@@ -310,12 +311,8 @@ class _StaffListMobile extends StatelessWidget {
             ),
             isThreeLine: true,
             trailing: _StatusBadgeFor(member: member),
-            onTap: canManage
-                ? () => showDialog(
-                    context: context,
-                    builder: (_) => EditStaffProfileDialog(profile: member),
-                  )
-                : null,
+            // Opens their record, where Edit is for whoever may (N3).
+            onTap: () => context.go('/staff/${member.id}'),
           ),
         );
       },
@@ -363,12 +360,21 @@ class _StaffListDesktop extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(member.name),
+                              Text(
+                                member.name,
+                                key: Key('staff-open-${member.id}'),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               StaffEmailText(profile: member, style: const TextStyle(fontSize: 12)),
                             ],
                           ),
                         ],
                       ),
+                      // The name opens their record (N3).
+                      onTap: () => context.go('/staff/${member.id}'),
                     ),
                     DataCell(Text(member.departmentName ?? '-')),
                     DataCell(Text(member.classTeacherOf.isEmpty ? '-' : member.classTeacherOf.join(', '))),

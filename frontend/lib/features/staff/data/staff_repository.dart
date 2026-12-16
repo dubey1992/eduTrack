@@ -66,6 +66,14 @@ class StaffRepository {
 
   /// Email and password are optional for a Bus Attendant only - see
   /// [StaffApi.create].
+  Future<StaffProfile> get(int staffProfileId) async {
+    try {
+      return await _api.get(staffProfileId);
+    } on DioException catch (e) {
+      throw failureFromDioException(e);
+    }
+  }
+
   Future<StaffProfile> create({
     required String firstName,
     required String lastName,

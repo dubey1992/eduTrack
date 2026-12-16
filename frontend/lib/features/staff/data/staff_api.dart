@@ -85,6 +85,12 @@ class StaffApi {
     return StaffProfile.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// One member of staff, as their record page shows them (N3).
+  Future<StaffProfile> get(int staffProfileId) async {
+    final response = await _dio.get('/staff/$staffProfileId');
+    return StaffProfile.fromJson(response.data as Map<String, dynamic>);
+  }
+
   Future<StaffProfile> update(
     int staffProfileId, {
     String? employeeId,

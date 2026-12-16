@@ -201,6 +201,7 @@ void main() {
       expect(AppNav.findByPath('/students/12')?.path, '/students');
       expect(AppNav.groupOf('/students/12')!.label, 'People');
       expect(AppNav.findByPath('/students/abc'), isNull);
+      expect(AppNav.findByPath('/staff/4')?.path, '/staff');
     });
 
     test('a role sees only the areas it has a screen in', () {

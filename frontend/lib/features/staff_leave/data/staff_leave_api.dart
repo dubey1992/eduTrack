@@ -30,6 +30,7 @@ class StaffLeaveApi {
 
   Future<PaginatedResponse<StaffLeave>> list({
     int? schoolId,
+    int? staffProfileId,
     int? departmentId,
     String? status,
     int? page,
@@ -46,6 +47,8 @@ class StaffLeaveApi {
         if (mine) 'mine': 1,
         if (toReview) 'to_review': 1,
         'school_id': ?schoolId,
+        // One person's requests - their record's Leave tab (N3).
+        'staff_profile_id': ?staffProfileId,
         'department_id': ?departmentId,
         'status': ?status,
         'date_from': ?dateFrom,

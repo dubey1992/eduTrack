@@ -33,6 +33,7 @@ class StaffLeaveRepository {
 
   Future<PaginatedResponse<StaffLeave>> list({
     int? schoolId,
+    int? staffProfileId,
     int? departmentId,
     String? status,
     required int page,
@@ -49,6 +50,7 @@ class StaffLeaveRepository {
         dateFrom: dateFrom,
         dateTo: dateTo,
         schoolId: schoolId,
+        staffProfileId: staffProfileId,
         departmentId: departmentId,
         status: status,
         page: page,

@@ -17,6 +17,7 @@ import 'package:edutrack_app/features/users/data/user_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/attendant_fixtures.dart';
 import '../../support/fake_attendant_access_repository.dart';
@@ -403,6 +404,58 @@ void main() {
 
       expect(find.text('Meera Sharma'), findsOneWidget);
       expect(find.text('Priya Sharma'), findsNothing);
+    });
+  });
+
+  group("opening a staff member's record (docs/navigation-tabs.md, N3)", () {
+    Future<String?> openFrom(WidgetTester tester, Size size, Finder Function() target) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      String? opened;
+      final router = GoRouter(
+        initialLocation: '/staff',
+        routes: [
+          GoRoute(
+            path: '/staff',
+            builder: (context, state) => const Scaffold(body: StaffListScreen()),
+          ),
+          GoRoute(
+            path: '/staff/:id',
+            builder: (context, state) {
+              opened = state.uri.toString();
+              return const Scaffold(body: Text('record'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      final app = wrap(FakeStaffRepository(staff: [_teacher])) as ProviderScope;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: app.overrides,
+          child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(target());
+      await tester.pumpAndSettle();
+      return opened;
+    }
+
+    testWidgets('on a computer, the name opens their record', (tester) async {
+      final opened = await openFrom(tester, const Size(1400, 900), () => find.byKey(Key('staff-open-${_teacher.id}')));
+
+      expect(opened, '/staff/${_teacher.id}');
+    });
+
+    testWidgets('on a phone, tapping them opens their record', (tester) async {
+      final opened = await openFrom(tester, const Size(400, 900), () => find.textContaining(_teacher.name).first);
+
+      expect(opened, '/staff/${_teacher.id}');
     });
   });
 }

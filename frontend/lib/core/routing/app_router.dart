@@ -75,6 +75,7 @@ import '../../features/staff_leave/presentation/staff_leave_screen.dart';
 import '../../features/promotion/presentation/promotion_screen.dart';
 import '../../features/students/presentation/student_list_screen.dart';
 import '../../features/students/presentation/student_record_screen.dart';
+import '../../features/staff/presentation/staff_record_screen.dart';
 import '../../features/subjects/presentation/subject_list_screen.dart';
 import '../../features/syllabus/presentation/syllabus_screen.dart';
 import '../../features/teaching_reports/presentation/teaching_report_screen.dart';
@@ -393,6 +394,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => OfflineAware(
               online: const StudentListScreen(),
               offline: (snapshot) => OfflineFeeCounterView(snapshot: snapshot),
+            ),
+          ),
+          // One member of staff's record, in tabs (docs/navigation-tabs.md, N3).
+          GoRoute(
+            path: '/staff/:id',
+            builder: (context, state) => StaffRecordScreen(
+              staffProfileId: int.parse(state.pathParameters['id']!),
+              initialTab: state.uri.queryParameters['tab'],
             ),
           ),
           // One student's record, in tabs (docs/navigation-tabs.md, N3).

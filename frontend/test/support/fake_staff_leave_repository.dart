@@ -85,9 +85,13 @@ class FakeStaffLeaveRepository implements StaffLeaveRepository {
     return created;
   }
 
+  /// The staff member the last list asked for, if any.
+  int? lastListStaffProfileId;
+
   @override
   Future<PaginatedResponse<StaffLeave>> list({
     int? schoolId,
+    int? staffProfileId,
     int? departmentId,
     String? status,
     required int page,
@@ -103,7 +107,9 @@ class FakeStaffLeaveRepository implements StaffLeaveRepository {
     lastListToReview = toReview;
     if (failListWith != null) throw failListWith!;
     // As the server: pending only - the fake has no other person to leave out.
-    final rows = toReview ? leaves.where((l) => l.status == LeaveStatus.pending).toList() : leaves;
+    lastListStaffProfileId = staffProfileId;
+    final mineOrAll = staffProfileId == null ? leaves : leaves.where((l) => l.staffProfileId == staffProfileId);
+    final rows = (toReview ? mineOrAll.where((l) => l.status == LeaveStatus.pending) : mineOrAll).toList();
     return PaginatedResponse(items: rows, currentPage: page, lastPage: 1, total: rows.length, perPage: perPage);
   }
 

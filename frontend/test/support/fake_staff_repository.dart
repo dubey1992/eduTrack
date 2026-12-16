@@ -131,6 +131,18 @@ class FakeStaffRepository implements StaffRepository {
   /// What the last update sent, so a test can check a licence went along.
   Map<String, Object?>? lastUpdate;
 
+  /// Set to make [get] fail.
+  Failure? failGetWith;
+
+  @override
+  Future<StaffProfile> get(int staffProfileId) async {
+    if (failGetWith != null) throw failGetWith!;
+    return _staff.firstWhere(
+      (profile) => profile.id == staffProfileId,
+      orElse: () => throw const Failure(code: 'NOT_FOUND', message: 'Staff member not found.'),
+    );
+  }
+
   @override
   Future<StaffProfile> update(
     int staffProfileId, {
