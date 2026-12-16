@@ -179,6 +179,9 @@ final _appRoutePatterns = [
   RegExp(r'^/examinations/\d+$'),
   RegExp(r'^/meetings/\d+/classes/\d+$'),
   RegExp(r'^/gallery/\d+$'),
+  // A student's or a staff member's record (docs/navigation-tabs.md, N3).
+  RegExp(r'^/students/\d+$'),
+  RegExp(r'^/staff/\d+$'),
   RegExp(r'^/agents/\d+$'),
   RegExp(r'^/agent/schools/\d+$'),
   _websitePage,

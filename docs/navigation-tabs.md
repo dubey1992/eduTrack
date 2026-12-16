@@ -1,6 +1,6 @@
 # Fewer Menu Items, Tabs Inside: Navigation Plan
 
-**Status (2026-11-06): S2 chosen and built (icon strip + list, prototype colours). 2026-12-16: the user chose all four remaining pieces - phone bottom bar, search / Ctrl+K, setup screens step back, and tabs inside a student's and a staff member's record (N3). Building after automation A1.**
+**Status (2026-11-06): S2 chosen and built (icon strip + list, prototype colours). 2026-12-16: the user chose all four remaining pieces, and all four are BUILT 2026-12-16, not deployed (see "Add-ons as built" at the end).**
 
 ## The problem
 
@@ -279,3 +279,41 @@ No backend or database changes for N1 and N2.
   unfinished (proposed), or always?
 - **N-D3:** Build the second step (tabs inside a student's and a staff
   member's record) now, later, or not at all?
+
+## Add-ons as built (2026-12-16)
+
+None of these changes the server. Every address, permission and the
+router's access check stay as they were.
+
+- **Setup screens step back.** Once a School Admin's Setup Guide is
+  finished, the Academic Setup icon goes. Its screens are listed at the foot
+  of Settings under their own heading. Other roles, an unfinished guide, or
+  a guide that will not load leave the menu as it was (`nav_groups.dart`).
+- **Tabs inside a record (N3).**
+  - `/students/:id`: Profile (the bus included), Attendance (the last 90
+    days), Results, Fees and Class History.
+  - `/staff/:id`: Profile, Attendance, Leave, and Timetable for those who
+    teach.
+  - `?tab=` opens a tab directly. The name in either list opens the record,
+    and so does tapping a row on a phone.
+  - Each tab follows the rule of the screen it comes from. Edit appears only
+    for those who can manage.
+  - Payslips are not a staff tab: the server lists payslips per payroll run,
+    not per person, so that tab needs a new endpoint first.
+  - Transport is in the student's Profile tab rather than a tab of its own,
+    because it is edited with the rest of the profile.
+- **Search / Ctrl+K.**
+  - It opens from the top bar's Search button, the phone's search icon, or
+    Ctrl+K.
+  - It finds screens among those the menu offers. From two letters it also
+    finds students and staff, five of each, through the lists' own server
+    search.
+  - Enter opens the first result.
+  - Classes are not searched yet: a class has no page of its own to open.
+- **Phone bottom bar.**
+  - The bar shows Home, Attendance, Messages, Search and More. Attendance
+    and Messages open the first screen there the person may open, and are
+    left out when they have none.
+  - The current area is selected, and anything else shows as More, which
+    opens the full menu.
+

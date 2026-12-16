@@ -15,6 +15,7 @@ import 'package:edutrack_app/features/school_logo/data/school_logo_repository.da
 import 'package:edutrack_app/features/school_logo/presentation/logo_prompt.dart';
 import 'package:edutrack_app/features/school_logo/presentation/school_logo_card.dart';
 import 'package:edutrack_app/features/school_logo/presentation/school_profile_screen.dart';
+import 'package:edutrack_app/features/setup_guide/data/setup_guide_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/fake_auth_repository.dart';
 import '../../support/fake_photo_dio.dart';
+import '../../support/fake_setup_guide_repository.dart';
 import '../../support/in_memory_key_value_store.dart';
 
 /// A school's logo (docs/school-logo.md, decided 2026-11-17): uploading it,
@@ -74,6 +76,8 @@ List<Override> overrides({
   photoPickerProvider.overrideWithValue((_) async => picked),
   dioClientProvider.overrideWithValue(fakePhotoDio()),
   keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+  // The menu asks a School Admin's Setup Guide whether setup is done.
+  setupGuideRepositoryProvider.overrideWithValue(FakeSetupGuideRepository()),
 ];
 
 void desktop(WidgetTester tester) {

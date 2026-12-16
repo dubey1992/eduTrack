@@ -13,6 +13,7 @@ import '../routing/app_nav.dart';
 import '../routing/nav_groups.dart';
 import 'account_menu.dart';
 import 'offline_bar.dart';
+import 'phone_bottom_bar.dart';
 import 'responsive.dart';
 import 'sidebar_nav.dart';
 import 'user_avatar.dart';
@@ -80,6 +81,8 @@ class _AppShellState extends ConsumerState<AppShell> {
             Expanded(child: child),
           ],
         ),
+        // Home, Attendance, Messages, Search and More (docs/navigation-tabs.md).
+        bottomNavigationBar: const PhoneBottomBar(),
       ),
       desktop: (context) => Scaffold(
         body: Row(
