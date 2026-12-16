@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/application/auth_notifier.dart';
 import '../../features/auth/data/models/authenticated_user.dart';
 import '../routing/app_nav.dart';
+import '../routing/nav_groups.dart';
 import '../storage/key_value_store.dart';
 import '../theme/brand_tokens.dart';
 import 'account_menu.dart';
@@ -122,10 +123,10 @@ class _SidebarNavState extends ConsumerState<SidebarNav> {
     if (user == null) return const ColoredBox(color: _SidebarColors.background);
 
     final currentPath = GoRouterState.of(context).matchedLocation;
-    final groups = AppNav.groupsFor(user);
+    final groups = ref.watch(navGroupsProvider);
     if (groups.isEmpty) return const ColoredBox(color: _SidebarColors.background);
 
-    final current = AppNav.groupOf(currentPath);
+    final current = AppNav.groupOf(currentPath, within: groups);
     final shown =
         groups.where((group) => group.label == _picked).firstOrNull ??
         groups.where((group) => group.label == current?.label).firstOrNull ??
@@ -188,7 +189,7 @@ class _SidebarNavState extends ConsumerState<SidebarNav> {
 
     if (group.label == shown.label) return;
 
-    context.go(group.itemsFor(user).first.path);
+    context.go(group.allItems.firstWhere((item) => item.allows(user)).path);
   }
 
   Future<void> _showAreaMenu(NavGroup group, AuthenticatedUser user, BuildContext button) async {
@@ -212,7 +213,7 @@ class _SidebarNavState extends ConsumerState<SidebarNav> {
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4),
           ),
         ),
-        for (final item in group.itemsFor(user))
+        for (final item in group.allItems.where((item) => item.allows(user)))
           PopupMenuItem<String>(
             key: Key('nav-flyout-${item.path}'),
             value: item.path,
@@ -399,21 +400,39 @@ class _Panel extends StatelessWidget {
             child: Text('School Management', style: TextStyle(fontSize: 13, color: _SidebarColors.subtext)),
           ),
         ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-          child: Text(
-            group.label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.6,
-              color: _SidebarColors.groupLabel,
-            ),
-          ),
-        ),
+        _PanelHeading(group.label),
         for (final item in group.itemsFor(user))
           _NavTile(item: item, selected: currentPath == item.path, onNavigate: onNavigate),
+        for (final tucked in group.tuckedIn)
+          if (tucked.itemsFor(user).isNotEmpty) ...[
+            _PanelHeading(tucked.label, key: Key('nav-section-${tucked.label}')),
+            for (final item in tucked.itemsFor(user))
+              _NavTile(item: item, selected: currentPath == item.path, onNavigate: onNavigate),
+          ],
       ],
+    );
+  }
+}
+
+/// An area's name over its screens in the panel, in small capitals.
+class _PanelHeading extends StatelessWidget {
+  const _PanelHeading(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+      child: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.6,
+          color: _SidebarColors.groupLabel,
+        ),
+      ),
     );
   }
 }

@@ -9,6 +9,7 @@ import '../../features/school_logo/application/school_logo_controller.dart';
 import '../../features/school_logo/presentation/logo_prompt.dart';
 import '../../features/school_logo/presentation/school_logo_image.dart';
 import '../routing/app_nav.dart';
+import '../routing/nav_groups.dart';
 import 'account_menu.dart';
 import 'offline_bar.dart';
 import 'responsive.dart';
@@ -40,7 +41,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final child = widget.child;
     final location = GoRouterState.of(context).matchedLocation;
     final heading = AppNav.headingFor(location);
-    final area = AppNav.groupOf(location)?.label;
+    final area = AppNav.groupOf(location, within: ref.watch(navGroupsProvider))?.label;
 
     return ResponsiveBuilder(
       mobile: (context) => Scaffold(

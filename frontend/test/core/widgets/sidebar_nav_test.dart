@@ -1,3 +1,4 @@
+import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/models/user_role.dart';
 import 'package:edutrack_app/core/routing/app_nav.dart';
 import 'package:edutrack_app/core/storage/key_value_store.dart';
@@ -5,12 +6,14 @@ import 'package:edutrack_app/core/theme/app_theme.dart';
 import 'package:edutrack_app/core/widgets/sidebar_nav.dart';
 import 'package:edutrack_app/features/auth/data/auth_repository.dart';
 import 'package:edutrack_app/features/auth/data/models/authenticated_user.dart';
+import 'package:edutrack_app/features/setup_guide/data/setup_guide_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/fake_auth_repository.dart';
+import '../../support/fake_setup_guide_repository.dart';
 import '../../support/in_memory_key_value_store.dart';
 
 AuthenticatedUser _user(UserRole role, {int? schoolId, String? schoolName}) => AuthenticatedUser(
@@ -39,9 +42,11 @@ Widget _menu(
   bool inDrawer = false,
   AuthenticatedUser? user,
   KeyValueStore? store,
+  FakeSetupGuideRepository? setupGuide,
 }) {
   return ProviderScope(
     overrides: [
+      setupGuideRepositoryProvider.overrideWithValue(setupGuide ?? FakeSetupGuideRepository()),
       authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: user ?? _user(role))),
       keyValueStoreProvider.overrideWithValue(store ?? InMemoryKeyValueStore()),
     ],
@@ -384,6 +389,85 @@ void main() {
       expect(find.byKey(const Key('nav-area-Fees')), findsNothing);
       expect(find.byKey(const Key('nav-area-Settings')), findsNothing);
       expect(find.byKey(const Key('nav-area-Attendance')), findsOneWidget);
+    });
+  });
+
+  group('setup screens step back (docs/navigation-tabs.md)', () {
+    test('once setup is done, Academic Setup moves into Settings, after its own screens', () {
+      final admin = _user(UserRole.schoolAdmin);
+      final areas = AppNav.groupsFor(admin, setupDone: true);
+
+      expect(areas.map((group) => group.label), isNot(contains('Academic Setup')));
+      final settings = areas.singleWhere((group) => group.label == 'Settings');
+      expect(settings.tuckedIn.single.label, 'Academic Setup');
+      expect(AppNav.groupOf('/classes', within: areas)!.label, 'Settings');
+      expect(AppNav.groupOf('/users', within: areas)!.label, 'Settings');
+    });
+
+    test('nothing moves before setup is done', () {
+      final areas = AppNav.groupsFor(_user(UserRole.schoolAdmin));
+
+      expect(areas.map((group) => group.label), contains('Academic Setup'));
+      expect(AppNav.groupOf('/classes', within: areas)!.label, 'Academic Setup');
+    });
+
+    test('a role without Settings keeps Academic Setup where it was', () {
+      final areas = AppNav.groupsFor(_user(UserRole.teacher), setupDone: true);
+
+      expect(areas.map((group) => group.label), contains('Academic Setup'));
+      expect(areas.map((group) => group.label), isNot(contains('Settings')));
+    });
+
+    test('who may open each screen is unchanged: the same screens are offered either way', () {
+      final admin = _user(UserRole.schoolAdmin);
+      Set<String> offered(bool done) => {
+        for (final group in AppNav.groupsFor(admin, setupDone: done))
+          for (final item in group.allItems.where((item) => item.allows(admin))) item.path,
+      };
+
+      expect(offered(true), offered(false));
+    });
+
+    testWidgets('a finished guide shows the setup screens under a heading in Settings', (tester) async {
+      _useDesktop(tester);
+      await tester.pumpWidget(
+        _menu(UserRole.schoolAdmin, start: '/classes', setupGuide: FakeSetupGuideRepository(doneSteps: 6)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('nav-area-Academic Setup')), findsNothing);
+      expect(_inPanel('SETTINGS'), findsOneWidget);
+      expect(find.byKey(const Key('nav-section-Academic Setup')), findsOneWidget);
+      expect(_inPanel('Classes & Sections'), findsOneWidget);
+      expect(_inPanel('Admin Users'), findsOneWidget);
+    });
+
+    testWidgets('an unfinished guide - or one that will not load - leaves the menu as it was', (tester) async {
+      _useDesktop(tester);
+      await tester.pumpWidget(
+        _menu(UserRole.schoolAdmin, start: '/classes', setupGuide: FakeSetupGuideRepository(doneSteps: 5)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nav-area-Academic Setup')), findsOneWidget);
+
+      await tester.pumpWidget(
+        _menu(
+          UserRole.schoolAdmin,
+          start: '/classes',
+          setupGuide: FakeSetupGuideRepository(doneSteps: 6, failWith: {'show': Failure.network()}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nav-area-Academic Setup')), findsOneWidget);
+    });
+
+    testWidgets('only a School Admin asks for the guide', (tester) async {
+      _useDesktop(tester);
+      final guide = FakeSetupGuideRepository(doneSteps: 6);
+      await tester.pumpWidget(_menu(UserRole.teacher, setupGuide: guide));
+      await tester.pumpAndSettle();
+
+      expect(guide.calls, isEmpty);
     });
   });
 }

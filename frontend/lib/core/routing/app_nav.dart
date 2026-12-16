@@ -83,14 +83,27 @@ class NavItem {
 /// One area of the app: an icon in the side strip, and the list of its
 /// screens beside it (docs/navigation-tabs.md, S2 - chosen 2026-11-06).
 class NavGroup {
-  const NavGroup({required this.label, required this.icon, required this.items});
+  const NavGroup({required this.label, required this.icon, required this.items, this.tuckedIn = const []});
 
   final String label;
   final IconData icon;
   final List<NavItem> items;
 
-  /// The screens [user] may open here, in menu order.
+  /// Whole areas listed under this one's own screens, each under its own
+  /// heading: Academic Setup inside Settings once a school is set up
+  /// (docs/navigation-tabs.md, "Setup screens step back").
+  final List<NavGroup> tuckedIn;
+
+  /// The screens [user] may open here, in menu order - this area's own.
   List<NavItem> itemsFor(AuthenticatedUser user) => items.where((item) => item.allows(user)).toList();
+
+  /// Every screen listed here, the tucked-in areas' included.
+  List<NavItem> get allItems => [...items, for (final group in tuckedIn) ...group.items];
+
+  bool holds(String path) => allItems.any((item) => item.path == path);
+
+  /// Whether [user] has anything to open here.
+  bool shownTo(AuthenticatedUser user) => allItems.any((item) => item.allows(user));
 }
 
 /// The app's navigation structure: about a dozen areas, each holding the
@@ -101,14 +114,33 @@ class AppNav {
   const AppNav._();
 
   /// The areas [user] has at least one screen in.
-  static List<NavGroup> groupsFor(AuthenticatedUser user) =>
-      groups.where((group) => group.items.any((item) => item.allows(user))).toList();
+  ///
+  /// With [setupDone] - the school's Setup Guide finished - the year-once
+  /// Academic Setup screens step back into Settings, for whoever has
+  /// Settings. Their addresses and who may open them do not change.
+  static List<NavGroup> groupsFor(AuthenticatedUser user, {bool setupDone = false}) {
+    final shown = groups.where((group) => group.shownTo(user)).toList();
+    final settingsAt = shown.indexWhere((group) => group.label == settings.label);
+    if (!setupDone || settingsAt < 0 || !shown.contains(academicSetup)) return shown;
 
-  /// The area holding [path], or null for a page outside the menu.
-  static NavGroup? groupOf(String path) {
+    shown[settingsAt] = settingsWithSetup;
+    return shown..remove(academicSetup);
+  }
+
+  /// Settings with Academic Setup tucked in below its own screens.
+  static final settingsWithSetup = NavGroup(
+    label: settings.label,
+    icon: settings.icon,
+    items: settings.items,
+    tuckedIn: const [academicSetup],
+  );
+
+  /// The area holding [path], or null for a page outside the menu. Looked
+  /// up in [within] (what [groupsFor] gave) when given, else the full list.
+  static NavGroup? groupOf(String path, {List<NavGroup>? within}) {
     final listed = _listOf(path);
-    for (final group in groups) {
-      if (group.items.any((item) => item.path == listed)) return group;
+    for (final group in within ?? groups) {
+      if (group.holds(listed)) return group;
     }
     return null;
   }
