@@ -20,6 +20,7 @@ import '../../ptm/application/ptm_providers.dart';
 import '../application/today_notifier.dart';
 import '../data/models/teacher_day.dart';
 import 'staff_words.dart';
+import 'taught_as_planned_widgets.dart';
 
 /// The teacher's day (docs/teacher-app.md, T1).
 ///
@@ -100,6 +101,9 @@ class _DayView extends StatelessWidget {
                 : context.l10n.staffYourPeriodsCount(day.periods.length),
           ),
           const SizedBox(height: 8),
+          // Every owed report with a suggested topic, in one go (A1). Not
+          // on leave: nothing is owed then.
+          if (day.leaveToday == null) FileAllAsPlannedButton(day: day),
           if (day.periods.isEmpty)
             const _EmptyPeriods()
           else
@@ -524,6 +528,7 @@ class _PeriodCard extends StatelessWidget {
                     // Under the class rather than in a column of their own: on a
                     // phone a third column left the subject a word's width.
                     _PeriodStatus(period: period, date: date),
+                    AsPlannedLine(period: period, date: date),
                   ],
                 ),
               ),
@@ -555,6 +560,11 @@ VoidCallback? _openFor(BuildContext context, TodayPeriod period, DateTime date) 
         'period': '${period.periodNumber}',
         'class_id': '${period.classSectionId}',
         if (period.subjectId != null) 'subject_id': '${period.subjectId}',
+        // The form starts with the suggested topic chosen (A1).
+        if (period.suggestedTopic != null) ...{
+          'topic_id': '${period.suggestedTopic!.id}',
+          'topic_title': period.suggestedTopic!.title,
+        },
       },
     ).toString(),
   );

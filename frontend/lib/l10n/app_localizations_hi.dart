@@ -5279,6 +5279,78 @@ class AppLocalizationsHi extends AppLocalizations {
   String get staffMarksDismiss => 'बंद करें';
 
   @override
+  String staffNextTopic(String topic) {
+    return 'अगला: $topic';
+  }
+
+  @override
+  String get staffTaughtAsPlanned => 'योजना के अनुसार पढ़ाया';
+
+  @override
+  String staffFiledAsPlanned(String topic) {
+    return 'भेजी गई: $topic';
+  }
+
+  @override
+  String staffNotFiledBecause(String reason) {
+    return 'नहीं भेजी गई: $reason';
+  }
+
+  @override
+  String staffFileAllAsPlanned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count रिपोर्ट योजना के अनुसार भेजें',
+      one: '1 रिपोर्ट योजना के अनुसार भेजें',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get staffFileAllTitle => 'ये रिपोर्ट योजना के अनुसार भेजें?';
+
+  @override
+  String get staffFileAllBody =>
+      'हर रिपोर्ट में दिखाया गया टॉपिक जाएगा और पाठ्यक्रम में वह पूरा माना जाएगा। किसी को बदलना हो तो उसके पीरियड पर टैप करें।';
+
+  @override
+  String get staffFileAllConfirm => 'सभी भेजें';
+
+  @override
+  String staffFiledCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count रिपोर्ट भेजी गईं',
+      one: '1 रिपोर्ट भेजी गई',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count बाद में भेजने के लिए सेव हैं',
+      one: '1 बाद में भेजने के लिए सेव है',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count नहीं भेजी गईं - कारण देखने के लिए उनके पीरियड खोलें',
+      one: '1 नहीं भेजी गई - कारण देखने के लिए उसका पीरियड खोलें',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get widgetToday => 'आज';
 
   @override

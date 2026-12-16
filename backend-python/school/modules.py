@@ -221,6 +221,13 @@ MODULES: tuple[Module, ...] = (
                 "remind_reports_owed", "Remind teachers of reports still owed", "bool", False,
                 help="In the app, once the last period has ended. Never by SMS.",
             ),
+            # Automation A1 (docs/automation.md): off for schools already live,
+            # switched on for new ones at creation (services.AUTOMATION_SWITCHES).
+            Setting(
+                "suggest_topic", "Suggest the next syllabus topic on reports", "bool", False,
+                help="A teacher's report starts with the class's next untaught topic chosen, and "
+                     "\"Taught as planned\" files it in one tap. They can still change it.",
+            ),
         ),
     ),
     Module("syllabus", "Syllabus", "Topic outlines and what has been covered."),

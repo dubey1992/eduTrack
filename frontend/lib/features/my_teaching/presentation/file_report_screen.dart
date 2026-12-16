@@ -29,6 +29,8 @@ class ReportPeriod {
     required this.periodNumber,
     this.subjectId,
     this.classSectionId,
+    this.suggestedTopicId,
+    this.suggestedTopicTitle,
   });
 
   final int timetableEntryId;
@@ -43,6 +45,11 @@ class ReportPeriod {
   /// With [subjectId], what "Same as last time" looks for. Optional: an
   /// older link without it simply offers no copy.
   final int? classSectionId;
+
+  /// The class's next untaught topic, which a new report starts with
+  /// (docs/automation.md, A1). Both or neither; the teacher may change it.
+  final int? suggestedTopicId;
+  final String? suggestedTopicTitle;
 }
 
 /// Saying what a period covered (docs/teacher-app.md, T3): the topic taught,
@@ -123,11 +130,29 @@ class _FileReportScreenState extends ConsumerState<FileReportScreen> {
 
   Future<void> _restoreDraft() async {
     final draft = await _notes.draft(widget.period.timetableEntryId, widget.period.date);
-    if (draft == null || !mounted || !_words.isEmpty) return;
+    if (!mounted || !_words.isEmpty) return;
+
+    // Nothing typed before: start from the suggested topic (A1). What the
+    // teacher typed last time always wins over a suggestion.
+    if (draft == null) {
+      _startFromSuggestion();
+      return;
+    }
 
     _fill(draft);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(key: const Key('report-draft-restored'), content: Text(context.l10n.staffDraftIsBack)));
+  }
+
+  void _startFromSuggestion() {
+    final id = widget.period.suggestedTopicId;
+    final title = widget.period.suggestedTopicTitle;
+    if (id == null || title == null) return;
+
+    setState(() {
+      _topic.text = title;
+      _syllabusTopicId = id;
+    });
   }
 
   ReportWords get _words => ReportWords(topic: _topic.text, homework: _homework.text, remarks: _remarks.text);

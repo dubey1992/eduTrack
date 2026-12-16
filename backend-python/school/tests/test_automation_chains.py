@@ -208,6 +208,38 @@ class FilingAReportTicksTheSyllabus(ChainTestCase):
         )
 
 
+class FilingAReportMovesTheSuggestionOn(ChainTestCase):
+    """A teaching report -> the next topic Today suggests (docs/automation.md,
+    A1). The suggestion is read from the syllabus progress the report ticks,
+    so tomorrow's "Taught as planned" offers the topic after, not the same one."""
+
+    def test_the_topic_filed_is_no_longer_the_one_suggested(self):
+        from school.today import suggested_topics
+
+        factories.ModuleSettingFactory(
+            school=self.school, module="teaching_reports", settings={"suggest_topic": True}
+        )
+        first = factories.SyllabusTopicFactory(subject=self.subject, school=self.school, sequence_number=1)
+        second = factories.SyllabusTopicFactory(subject=self.subject, school=self.school, sequence_number=2)
+        entry = factories.TimetableEntryFactory(
+            school=self.school, class_section=self.section, subject=self.subject,
+            teacher=self.teacher, day_of_week="monday",
+            period=factories.PeriodFactory(school=self.school),
+        )
+        self.assertEqual(suggested_topics(self.school.id, [entry])[entry.id]["id"], first.id)
+
+        DailyTeachingReportService.create(
+            entry,
+            {"report_date": A_MONDAY, "topic_taught": first.title, "syllabus_topic_id": first.id},
+            self.teacher,
+        )
+
+        self.assertEqual(
+            suggested_topics(self.school.id, [entry])[entry.id]["id"], second.id,
+            "the next day should offer the topic after the one filed",
+        )
+
+
 class AdmittingAStudentRecordsTheirYear(ChainTestCase):
     """A student -> their enrollment history, so a promotion has something
     to promote from."""

@@ -92,4 +92,20 @@ void main() {
   test('an unknown period state reads as upcoming rather than failing the day', () {
     expect(PeriodState.fromApiValue('later'), PeriodState.upcoming);
   });
+
+  test('a suggested topic (A1) is read when sent, and none is fine', () {
+    final periods = [
+      {
+        ...(json['periods'] as List).first as Map<String, dynamic>,
+        'report': {'filed': false, 'id': null},
+      },
+      (json['periods'] as List).last,
+    ];
+    (periods.first)['suggested_topic'] = {'id': 101, 'title': 'Fractions'};
+    final day = TeacherDay.fromJson({...json, 'periods': periods});
+
+    final first = day.periods.first;
+    expect((first.suggestedTopic?.id, first.suggestedTopic?.title, first.canFileAsPlanned), (101, 'Fractions', true));
+    expect((day.periods.last.suggestedTopic, day.periods.last.canFileAsPlanned), (null, false));
+  });
 }

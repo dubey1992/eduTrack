@@ -7,6 +7,7 @@ import 'package:edutrack_app/features/auth/data/auth_repository.dart';
 import 'package:edutrack_app/features/check_in/data/check_in_repository.dart';
 import 'package:edutrack_app/features/today/data/today_repository.dart';
 import 'package:edutrack_app/features/today/presentation/today_screen.dart';
+import 'package:edutrack_app/features/today/data/models/teacher_day.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +34,7 @@ void main() {
     opened = null;
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {FakeTodayRepository? today}) async {
     tester.view.physicalSize = const Size(480, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -60,7 +61,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          todayRepositoryProvider.overrideWithValue(FakeTodayRepository()),
+          todayRepositoryProvider.overrideWithValue(today ?? FakeTodayRepository()),
           checkInRepositoryProvider.overrideWithValue(FakeCheckInRepository()),
           keyValueStoreProvider.overrideWithValue(store),
           attendanceRepositoryProvider.overrideWithValue(FakeAttendanceRepository(failSubmitWith: Failure.network())),
@@ -97,6 +98,40 @@ void main() {
       'class_id': '81',
       'subject_id': '31',
     });
+  });
+
+  testWidgets("a period's suggested topic (A1) goes to the form with it", (tester) async {
+    final period = samplePeriods.first;
+    await pump(
+      tester,
+      today: FakeTodayRepository(
+        days: [
+          teacherDay(
+            periods: [
+              TodayPeriod(
+                timetableEntryId: period.timetableEntryId,
+                periodNumber: period.periodNumber,
+                startTime: period.startTime,
+                endTime: period.endTime,
+                state: period.state,
+                classSectionId: period.classSectionId,
+                classSection: period.classSection,
+                subject: period.subject,
+                subjectId: period.subjectId,
+                reportFiled: false,
+                reportId: null,
+                suggestedTopic: const SuggestedTopic(id: 101, title: 'Fractions & decimals'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    await tapPeriod(tester, 11);
+
+    final query = Uri.parse(opened!).queryParameters;
+    expect((query['topic_id'], query['topic_title']), ('101', 'Fractions & decimals'));
   });
 
   testWidgets('a period with its report filed opens that report', (tester) async {

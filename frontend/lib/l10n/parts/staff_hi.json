@@ -766,5 +766,16 @@
   "staffMarksIssueReadTwice": "रोल {roll} दो बार पढ़ा गया; आख़िरी वाला रखा गया",
   "staffMarksIssueUnreadable": "यह पढ़ा नहीं जा सका",
   "staffMarksFilled": "{count} अंक शीट में डाले गए। जाँचें, फिर सेव करें।",
-  "staffMarksDismiss": "बंद करें"
+  "staffMarksDismiss": "बंद करें",
+  "staffNextTopic": "अगला: {topic}",
+  "staffTaughtAsPlanned": "योजना के अनुसार पढ़ाया",
+  "staffFiledAsPlanned": "भेजी गई: {topic}",
+  "staffNotFiledBecause": "नहीं भेजी गई: {reason}",
+  "staffFileAllAsPlanned": "{count, plural, =1{1 रिपोर्ट योजना के अनुसार भेजें} other{{count} रिपोर्ट योजना के अनुसार भेजें}}",
+  "staffFileAllTitle": "ये रिपोर्ट योजना के अनुसार भेजें?",
+  "staffFileAllBody": "हर रिपोर्ट में दिखाया गया टॉपिक जाएगा और पाठ्यक्रम में वह पूरा माना जाएगा। किसी को बदलना हो तो उसके पीरियड पर टैप करें।",
+  "staffFileAllConfirm": "सभी भेजें",
+  "staffFiledCount": "{count, plural, =1{1 रिपोर्ट भेजी गई} other{{count} रिपोर्ट भेजी गईं}}",
+  "staffKeptCount": "{count, plural, =1{1 बाद में भेजने के लिए सेव है} other{{count} बाद में भेजने के लिए सेव हैं}}",
+  "staffRefusedCount": "{count, plural, =1{1 नहीं भेजी गई - कारण देखने के लिए उसका पीरियड खोलें} other{{count} नहीं भेजी गईं - कारण देखने के लिए उनके पीरियड खोलें}}"
 }

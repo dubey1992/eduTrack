@@ -51,16 +51,20 @@ class Switches(StaffRemindersCase):
         self.assertEqual(0, self.run_at(ist(12)))
         self.assertFalse(Message.objects.exists())
 
-    def test_a_new_school_starts_with_all_three_on(self):
+    def test_a_new_school_starts_with_all_three_on_and_the_automations_too(self):
         root = factories.UserFactory(school=None, role=UserRole.SUPER_ADMIN)
         response = self.client_for(root).post("/api/v1/schools", a_payload(name="New School"), format="json")
         self.assertEqual(201, response.status_code, response.data)
         school = School.objects.get(pk=response.data["id"])
 
+        # One row per module, however many of its switches are on - a school
+        # has one settings row per module.
+        rows = ModuleSetting.objects.filter(school=school)
+        self.assertEqual(len(rows), len({row.module for row in rows}))
         self.assertEqual(
             {("attendance", "remind_register"), ("staff_attendance", "remind_check_in"),
-             ("teaching_reports", "remind_reports_owed")},
-            {(row.module, next(iter(row.settings))) for row in ModuleSetting.objects.filter(school=school)},
+             ("teaching_reports", "remind_reports_owed"), ("teaching_reports", "suggest_topic")},
+            {(row.module, key) for row in rows for key, on in row.settings.items() if on},
         )
         for event in staff_reminders.SWITCHES:
             self.assertTrue(staff_reminders.switched_on(school.id, event), event)

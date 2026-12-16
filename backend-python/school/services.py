@@ -545,6 +545,13 @@ STAFF_REMINDER_SWITCHES = (
     ("teaching_reports", "remind_reports_owed"),
 )
 
+# The automations' switches (docs/automation.md, decision D1): on for a school
+# created after they shipped, off for schools already live until an admin
+# switches them on in Settings -> Modules.
+AUTOMATION_SWITCHES = (
+    ("teaching_reports", "suggest_topic"),
+)
+
 
 class SchoolService:
     @staticmethod
@@ -632,12 +639,18 @@ class SchoolService:
             audit.created("schools", school)
             first_admin = None
 
-            # Staff reminders start on for a new school; schools that were
-            # already live keep them off until an admin says otherwise
-            # (staff_reminders.py, decided 2026-11-18).
-            for module, key in STAFF_REMINDER_SWITCHES:
+            # Staff reminders and automations start on for a new school;
+            # schools that were already live keep them off until an admin says
+            # otherwise (staff_reminders.py, decided 2026-11-18; automations,
+            # docs/automation.md D1). One row per module: a module may hold
+            # several switches, and a school has one settings row per module.
+            switched_on: dict[str, dict[str, bool]] = {}
+            for module, key in (*STAFF_REMINDER_SWITCHES, *AUTOMATION_SWITCHES):
+                switched_on.setdefault(module, {})[key] = True
+
+            for module, settings in switched_on.items():
                 ModuleSetting.objects.create(
-                    school_id=school.id, module=module, settings={key: True}, created_at=now, updated_at=now
+                    school_id=school.id, module=module, settings=settings, created_at=now, updated_at=now
                 )
 
             if admin is not None:

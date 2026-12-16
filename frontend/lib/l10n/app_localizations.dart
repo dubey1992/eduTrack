@@ -9116,6 +9116,72 @@ abstract class AppLocalizations {
   /// **'Dismiss'**
   String get staffMarksDismiss;
 
+  /// The class's next untaught syllabus topic, under a period on Today (automation A1).
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {topic}'**
+  String staffNextTopic(String topic);
+
+  /// Files the period's report with the suggested topic, in one tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Taught as planned'**
+  String get staffTaughtAsPlanned;
+
+  /// After one tap filed a period's report.
+  ///
+  /// In en, this message translates to:
+  /// **'Filed: {topic}'**
+  String staffFiledAsPlanned(String topic);
+
+  /// One tap's report was refused; the server's reason follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Not filed: {reason}'**
+  String staffNotFiledBecause(String reason);
+
+  /// Button above the periods: file every owed report that has a suggested topic.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{File 1 report as planned} other{File {count} reports as planned}}'**
+  String staffFileAllAsPlanned(int count);
+
+  /// Title of the confirmation before filing several reports.
+  ///
+  /// In en, this message translates to:
+  /// **'File these as planned?'**
+  String get staffFileAllTitle;
+
+  /// What filing as planned does.
+  ///
+  /// In en, this message translates to:
+  /// **'Each report says the topic shown and ticks it off the syllabus. To change one, tap its period instead.'**
+  String get staffFileAllBody;
+
+  /// Confirms filing several reports.
+  ///
+  /// In en, this message translates to:
+  /// **'File all'**
+  String get staffFileAllConfirm;
+
+  /// Part of the summary after filing several.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 report filed} other{{count} reports filed}}'**
+  String staffFiledCount(int count);
+
+  /// Part of the summary: kept in the outbox with no signal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 saved to send later} other{{count} saved to send later}}'**
+  String staffKeptCount(int count);
+
+  /// Part of the summary: refused by the school's rules.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 not filed - open its period to see why} other{{count} not filed - open their periods to see why}}'**
+  String staffRefusedCount(int count);
+
   /// Title of the Staff app's home-screen widget.
   ///
   /// In en, this message translates to:

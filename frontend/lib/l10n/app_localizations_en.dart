@@ -5344,6 +5344,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staffMarksDismiss => 'Dismiss';
 
   @override
+  String staffNextTopic(String topic) {
+    return 'Next: $topic';
+  }
+
+  @override
+  String get staffTaughtAsPlanned => 'Taught as planned';
+
+  @override
+  String staffFiledAsPlanned(String topic) {
+    return 'Filed: $topic';
+  }
+
+  @override
+  String staffNotFiledBecause(String reason) {
+    return 'Not filed: $reason';
+  }
+
+  @override
+  String staffFileAllAsPlanned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'File $count reports as planned',
+      one: 'File 1 report as planned',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get staffFileAllTitle => 'File these as planned?';
+
+  @override
+  String get staffFileAllBody =>
+      'Each report says the topic shown and ticks it off the syllabus. To change one, tap its period instead.';
+
+  @override
+  String get staffFileAllConfirm => 'File all';
+
+  @override
+  String staffFiledCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reports filed',
+      one: '1 report filed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count saved to send later',
+      one: '1 saved to send later',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String staffRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count not filed - open their periods to see why',
+      one: '1 not filed - open its period to see why',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get widgetToday => 'Today';
 
   @override

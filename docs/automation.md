@@ -1,6 +1,6 @@
 # Less Manual Work: Automation Plan
 
-**Status: approved 2026-12-16 with all four decisions as recommended (below). Building slice by slice, A1 first.**
+**Status: approved 2026-12-16 with all four decisions as recommended (below). A1 built 2026-12-16 (not deployed); the navigation add-ons (docs/navigation-tabs.md) come next, then A4.**
 
 Customers will not keep an app that asks for the same thing twice, or one
 that waits for someone to remember a chore. This plan lists where the product
@@ -76,6 +76,27 @@ check-in-required rule, and the existing form for anyone who prefers it.
 
 **Size:** M. No table changes. The topic suggestion uses
 `syllabus_scope.for_level` and existing progress.
+
+**As built (2026-12-16):**
+- Switch: Teaching reports > "Suggest the next syllabus topic on reports"
+  (`teaching_reports.suggest_topic`). Off for every existing school (D1);
+  on for schools created from now on. It also needs the Syllabus module.
+- Server: `GET /today` gives each owed period a `suggested_topic`
+  (`school/today.py`, `suggested_topics`). This is the first topic of the
+  subject, for the class's level, that is not yet covered by the section.
+  A class with two periods of a subject today gets two consecutive topics.
+  It takes three queries however many periods there are.
+- Staff app, Today: under each owed period, "Next: <topic>" and a
+  **Taught as planned** button. With two or more, a **File N reports as
+  planned** button opens a list to confirm first. Each report is filed
+  through the same call as the form, so the check-in, filing window and
+  one-per-period rules are unchanged. With no signal, the report waits in
+  the outbox.
+- The form opens with the suggested topic already chosen. A draft the
+  teacher typed earlier always wins over it.
+- The reminder was already built (see "Already built" below).
+- `test_automation_chains.py`: filing a report moves the suggestion on to
+  the next topic.
 
 ### A2. Start the new year in one step (seasonal, needed before April 2027)
 

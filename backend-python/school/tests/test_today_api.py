@@ -15,7 +15,7 @@ from rest_framework.test import APIClient
 
 from school import factories, tokens
 from school.enums import UserRole
-from school.models import Attendance, Holiday, SchoolBreak
+from school.models import Attendance, Holiday, SchoolBreak, SyllabusTopicProgress
 
 UTC = dt.timezone.utc
 MONDAY_1015_IST = dt.datetime(2026, 10, 26, 4, 45, tzinfo=UTC)
@@ -283,3 +283,139 @@ class TheDaysBreaks(TodayTestCase):
         day = self.today()
 
         self.assertEqual(2, len(day["periods"]))
+
+
+class SuggestedTopic(TodayTestCase):
+    """The next untaught topic on each period (docs/automation.md, A1).
+
+    Period 1 is 8 A Mathematics (over), period 3 is 9 A Science (to come).
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.eight_level = self.eight_a.school_class.level
+        self.nine_level = self.nine_a.school_class.level
+
+    def switch_on(self, school=None):
+        factories.ModuleSettingFactory(
+            school=school or self.school, module="teaching_reports", settings={"suggest_topic": True}
+        )
+
+    def topic(self, subject, number, level=None, title=None):
+        return factories.SyllabusTopicFactory(
+            subject=subject, sequence_number=number, class_level=level, title=title or f"Topic {number}"
+        )
+
+    def cover(self, topic, section):
+        SyllabusTopicProgress.objects.create(
+            school=self.school, syllabus_topic=topic, class_section=section, completed_by=self.teacher,
+            completed_at=real_now(), created_at=real_now(), updated_at=real_now(),
+        )
+
+    def suggestions(self, **kwargs):
+        return [period["suggested_topic"] for period in self.today(**kwargs)["periods"]]
+
+    def test_each_period_offers_its_subjects_first_topic_for_the_class(self):
+        self.switch_on()
+        fractions = self.topic(self.maths, 1, self.eight_level, "Fractions")
+        self.topic(self.maths, 2, self.eight_level, "Decimals")
+        cells = self.topic(self.science, 1, self.nine_level, "Cells")
+
+        self.assertEqual(
+            [{"id": fractions.id, "title": "Fractions"}, {"id": cells.id, "title": "Cells"}],
+            self.suggestions(),
+        )
+
+    def test_a_topic_the_section_has_covered_is_passed_over(self):
+        self.switch_on()
+        fractions = self.topic(self.maths, 1, self.eight_level)
+        decimals = self.topic(self.maths, 2, self.eight_level, "Decimals")
+        self.cover(fractions, self.eight_a)
+
+        self.assertEqual({"id": decimals.id, "title": "Decimals"}, self.suggestions()[0])
+
+    def test_what_another_section_covered_does_not_count(self):
+        self.switch_on()
+        fractions = self.topic(self.maths, 1, self.eight_level, "Fractions")
+        eight_b = factories.ClassSectionFactory(school_class=self.eight_a.school_class, name="B")
+        self.cover(fractions, eight_b)
+
+        self.assertEqual(fractions.id, self.suggestions()[0]["id"])
+
+    def test_another_classs_topics_are_not_offered_and_every_class_topics_come_first(self):
+        self.switch_on()
+        self.topic(self.maths, 1, self.nine_level, "Algebra for Grade 9")
+        for_all = self.topic(self.maths, 5, None, "Number sense")
+        self.topic(self.maths, 2, self.eight_level, "Fractions")
+
+        self.assertEqual({"id": for_all.id, "title": "Number sense"}, self.suggestions()[0])
+
+    def test_two_periods_of_one_subject_get_consecutive_topics(self):
+        self.switch_on()
+        second = self.entry(self.eight_a, self.period(4, dt.time(12, 0), dt.time(12, 45)), self.maths, self.teacher)
+        fractions = self.topic(self.maths, 1, self.eight_level)
+        decimals = self.topic(self.maths, 2, self.eight_level)
+
+        periods = {p["timetable_entry_id"]: p["suggested_topic"] for p in self.today()["periods"]}
+
+        self.assertEqual(fractions.id, periods[self.first.id]["id"])
+        self.assertEqual(decimals.id, periods[second.id]["id"])
+
+    def test_a_period_already_reported_suggests_nothing_and_takes_no_topic(self):
+        self.switch_on()
+        second = self.entry(self.eight_a, self.period(4, dt.time(12, 0), dt.time(12, 45)), self.maths, self.teacher)
+        fractions = self.topic(self.maths, 1, self.eight_level)
+        factories.DailyTeachingReportFactory(
+            timetable_entry=self.first, teacher=self.teacher, report_date=dt.date(2026, 10, 26)
+        )
+
+        periods = {p["timetable_entry_id"]: p["suggested_topic"] for p in self.today()["periods"]}
+
+        self.assertIsNone(periods[self.first.id])
+        self.assertEqual(fractions.id, periods[second.id]["id"], "the unreported period gets the first topic")
+
+    def test_nothing_once_the_whole_outline_is_covered(self):
+        self.switch_on()
+        only = self.topic(self.maths, 1, self.eight_level)
+        self.cover(only, self.eight_a)
+
+        self.assertIsNone(self.suggestions()[0])
+
+    def test_nothing_for_a_school_already_live_until_it_is_switched_on(self):
+        """Decision D1: off unless the school says otherwise."""
+        self.topic(self.maths, 1, self.eight_level)
+
+        self.assertEqual([None, None], self.suggestions())
+
+    def test_nothing_when_the_school_does_not_use_the_syllabus(self):
+        self.switch_on()
+        factories.ModuleSettingFactory(school=self.school, module="syllabus", school_enabled=False)
+        self.topic(self.maths, 1, self.eight_level)
+
+        self.assertEqual([None, None], self.suggestions())
+
+    def test_another_schools_switch_does_not_reach_this_one(self):
+        self.switch_on(school=factories.SchoolFactory(timezone="Asia/Kolkata"))
+        self.topic(self.maths, 1, self.eight_level)
+
+        self.assertEqual([None, None], self.suggestions())
+
+    def test_the_number_of_queries_does_not_grow_with_the_periods(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.switch_on()
+        self.topic(self.maths, 1, self.eight_level)
+        self.topic(self.science, 1, self.nine_level)
+
+        with CaptureQueriesContext(connection) as two_periods:
+            self.today()
+
+        p4 = self.period(4, dt.time(12, 0), dt.time(12, 45))
+        self.entry(self.nine_a, self.p2, self.maths, self.teacher)
+        self.entry(self.eight_a, p4, self.maths, self.teacher)
+
+        with CaptureQueriesContext(connection) as more_periods:
+            self.today()
+
+        self.assertEqual(len(two_periods.captured_queries), len(more_periods.captured_queries))

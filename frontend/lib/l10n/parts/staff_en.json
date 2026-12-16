@@ -3876,5 +3876,84 @@
   "staffMarksDismiss": "Dismiss",
   "@staffMarksDismiss": {
     "description": "Tooltip: close a message."
+  },
+  "staffNextTopic": "Next: {topic}",
+  "@staffNextTopic": {
+    "description": "The class's next untaught syllabus topic, under a period on Today (automation A1).",
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
+  "staffTaughtAsPlanned": "Taught as planned",
+  "@staffTaughtAsPlanned": {
+    "description": "Files the period's report with the suggested topic, in one tap."
+  },
+  "staffFiledAsPlanned": "Filed: {topic}",
+  "@staffFiledAsPlanned": {
+    "description": "After one tap filed a period's report.",
+    "placeholders": {
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
+  "staffNotFiledBecause": "Not filed: {reason}",
+  "@staffNotFiledBecause": {
+    "description": "One tap's report was refused; the server's reason follows.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "staffFileAllAsPlanned": "{count, plural, =1{File 1 report as planned} other{File {count} reports as planned}}",
+  "@staffFileAllAsPlanned": {
+    "description": "Button above the periods: file every owed report that has a suggested topic.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffFileAllTitle": "File these as planned?",
+  "@staffFileAllTitle": {
+    "description": "Title of the confirmation before filing several reports."
+  },
+  "staffFileAllBody": "Each report says the topic shown and ticks it off the syllabus. To change one, tap its period instead.",
+  "@staffFileAllBody": {
+    "description": "What filing as planned does."
+  },
+  "staffFileAllConfirm": "File all",
+  "@staffFileAllConfirm": {
+    "description": "Confirms filing several reports."
+  },
+  "staffFiledCount": "{count, plural, =1{1 report filed} other{{count} reports filed}}",
+  "@staffFiledCount": {
+    "description": "Part of the summary after filing several.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffKeptCount": "{count, plural, =1{1 saved to send later} other{{count} saved to send later}}",
+  "@staffKeptCount": {
+    "description": "Part of the summary: kept in the outbox with no signal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staffRefusedCount": "{count, plural, =1{1 not filed - open its period to see why} other{{count} not filed - open their periods to see why}}",
+  "@staffRefusedCount": {
+    "description": "Part of the summary: refused by the school's rules.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

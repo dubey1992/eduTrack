@@ -466,4 +466,46 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('report-submit')), findsOneWidget);
   });
+
+  group('the suggested topic (docs/automation.md, A1)', () {
+    const suggested = ReportPeriod(
+      timetableEntryId: 11,
+      date: '2026-10-26',
+      classSection: 'Grade 3 A',
+      subject: 'Mathematics',
+      periodNumber: 1,
+      subjectId: 31,
+      suggestedTopicId: 102,
+      suggestedTopicTitle: 'Decimals',
+    );
+
+    testWidgets('the form opens with it chosen, and files it unless changed', (tester) async {
+      await pump(tester, given: suggested);
+
+      expect(find.widgetWithText(TextFormField, 'Decimals'), findsOneWidget);
+      await submit(tester);
+
+      expect(
+        (reports.lastStorePayload?['topic_taught'], reports.lastStorePayload?['syllabus_topic_id']),
+        ('Decimals', 102),
+      );
+    });
+
+    testWidgets('what the teacher typed before wins over the suggestion', (tester) async {
+      await ReportNotes(store).saveDraft(11, '2026-10-26', const ReportWords(topic: 'Revision'));
+      await pump(tester, given: suggested);
+      await submit(tester);
+
+      expect(
+        (reports.lastStorePayload?['topic_taught'], reports.lastStorePayload?['syllabus_topic_id']),
+        ('Revision', null),
+      );
+    });
+
+    testWidgets('with no suggestion the form starts empty, as before', (tester) async {
+      await pump(tester);
+
+      expect(tester.widget<TextFormField>(find.byKey(const Key('report-topic'))).controller?.text, isEmpty);
+    });
+  });
 }

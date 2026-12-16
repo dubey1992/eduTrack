@@ -16,16 +16,35 @@ Nothing is owed on a day the school is closed, by its week or by a holiday,
 or while the teacher is on approved leave.
 
 Always the caller's own day. There is no teacher parameter to change.
+
+Each period can carry a **suggested topic** (docs/automation.md, A1): the
+next topic of its subject's syllabus, in outline order for the class's level,
+that its section has not covered yet. The app fills the report with it and
+offers "Taught as planned". It is only a suggestion - nothing is filed until
+the teacher taps - and it is there only where the school switched it on
+(`teaching_reports.suggest_topic`) and uses the Syllabus module.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 
-from . import week
+from django.db.models import F
+
+from . import modules, syllabus_scope, week
 from .clock import SchoolClock
 from .enums import LeaveStatus
-from .models import Attendance, ClassSection, DailyTeachingReport, School, SchoolBreak, StaffLeave, User
+from .models import (
+    Attendance,
+    ClassSection,
+    DailyTeachingReport,
+    School,
+    SchoolBreak,
+    StaffLeave,
+    SyllabusTopic,
+    SyllabusTopicProgress,
+    User,
+)
 from .services import HolidayService, TimetableService, holiday_summary
 
 DONE = "done"
@@ -122,6 +141,7 @@ def periods_for(teacher: User, today: dt.date, shape: str, now: dt.time) -> list
             teacher_id=teacher.id, report_date=today, timetable_entry_id__in=[entry.id for entry in entries]
         )
     }
+    suggestions = suggested_topics(teacher.school_id, [entry for entry in entries if entry.id not in reports])
 
     return [
         {
@@ -143,9 +163,69 @@ def periods_for(teacher: User, today: dt.date, shape: str, now: dt.time) -> list
                 and reports[entry.id].returned_at is not None
                 and reports[entry.id].reviewed_by_id is None,
             },
+            "suggested_topic": suggestions.get(entry.id),
         }
         for entry in entries
     ]
+
+
+def suggested_topics(school_id, entries) -> dict[int, dict]:
+    """The next untaught topic for each period, by timetable entry id
+    (docs/automation.md, A1). Periods with nothing to suggest are left out.
+
+    `entries` are the periods still to report, earliest first. A class with
+    two periods of one subject today is offered consecutive topics, not the
+    same one twice, so filing both "as planned" moves the syllabus on twice.
+
+    Three queries whatever the number of periods: the sections' levels, the
+    subjects' topics, and what those sections have covered of them.
+    """
+    if not entries or school_id is None:
+        return {}
+
+    if not modules.setting(school_id, "teaching_reports", "suggest_topic"):
+        return {}
+
+    if not modules.is_enabled(school_id, "syllabus"):
+        return {}
+
+    section_ids = {entry.class_section_id for entry in entries}
+    levels = syllabus_scope.levels_of_sections(section_ids)
+
+    # The same order the syllabus lists its topics in (SyllabusTopicService
+    # .for_subject): the ones for every class first, then by sequence.
+    topics = list(
+        SyllabusTopic.objects.filter(school_id=school_id, subject_id__in={entry.subject_id for entry in entries})
+        .order_by(F("class_level").asc(nulls_first=True), "sequence_number")
+        .values("id", "title", "subject_id", "class_level")
+    )
+
+    covered = set(
+        SyllabusTopicProgress.objects.filter(
+            class_section_id__in=section_ids, syllabus_topic_id__in=[topic["id"] for topic in topics]
+        ).values_list("syllabus_topic_id", "class_section_id")
+    )
+
+    suggestions = {}
+    offered = set()
+
+    for entry in entries:
+        level = levels.get(entry.class_section_id)
+
+        for topic in topics:
+            if topic["subject_id"] != entry.subject_id:
+                continue
+            if topic["class_level"] is not None and level is not None and topic["class_level"] != level:
+                continue
+            pair = (topic["id"], entry.class_section_id)
+            if pair in covered or pair in offered:
+                continue
+
+            suggestions[entry.id] = {"id": topic["id"], "title": topic["title"]}
+            offered.add(pair)
+            break
+
+    return suggestions
 
 
 def registers_for(teacher: User, today: dt.date) -> list[dict]:

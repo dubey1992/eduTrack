@@ -121,10 +121,12 @@ class TodayPeriod {
     required this.reportFiled,
     required this.reportId,
     this.reportReturned = false,
+    this.suggestedTopic,
   });
 
   factory TodayPeriod.fromJson(Map<String, dynamic> json) {
     final report = json['report'] as Map<String, dynamic>;
+    final suggested = json['suggested_topic'] as Map<String, dynamic>?;
 
     return TodayPeriod(
       timetableEntryId: json['timetable_entry_id'] as int,
@@ -139,6 +141,7 @@ class TodayPeriod {
       reportFiled: report['filed'] as bool,
       reportId: report['id'] as int?,
       reportReturned: report['returned'] as bool? ?? false,
+      suggestedTopic: suggested == null ? null : SuggestedTopic.fromJson(suggested),
     );
   }
 
@@ -162,8 +165,27 @@ class TodayPeriod {
   /// Sent back by the HOD with a note, waiting on this teacher (T7).
   final bool reportReturned;
 
+  /// The class's next untaught syllabus topic in this subject, where the
+  /// school has suggestions switched on (docs/automation.md, A1). Absent
+  /// from an older server's answer, and once the period is reported.
+  final SuggestedTopic? suggestedTopic;
+
+  /// "Taught as planned" can file this period's report in one tap.
+  bool get canFileAsPlanned => reportOwed && suggestedTopic != null;
+
   /// A report is owed once the period has begun, not before.
   bool get reportOwed => !reportFiled && state != PeriodState.upcoming;
+}
+
+/// A syllabus topic offered for a period's report (docs/automation.md, A1).
+class SuggestedTopic {
+  const SuggestedTopic({required this.id, required this.title});
+
+  factory SuggestedTopic.fromJson(Map<String, dynamic> json) =>
+      SuggestedTopic(id: json['id'] as int, title: json['title'] as String);
+
+  final int id;
+  final String title;
 }
 
 /// The register of a class this teacher is class teacher of.

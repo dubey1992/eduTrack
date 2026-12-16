@@ -171,6 +171,8 @@ final teacherRouterProvider = Provider<GoRouter>((ref) {
               periodNumber: int.tryParse(query['period'] ?? '') ?? 0,
               subjectId: int.tryParse(query['subject_id'] ?? ''),
               classSectionId: int.tryParse(query['class_id'] ?? ''),
+              suggestedTopicId: int.tryParse(query['topic_id'] ?? ''),
+              suggestedTopicTitle: query['topic_title'],
             ),
           );
         },
