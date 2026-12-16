@@ -1,8 +1,8 @@
 name: Tests
 
-# The API is the Python backend (backend-python/). backend/ is a Laravel
-# install kept only to run the database migrations, so the Python job builds
-# the real schema with them and checks the models against it.
+# The API is the Python backend (backend-python/). Its schema is owned by the
+# Django migrations, so the Python job builds the real schema with them and
+# checks the models against it.
 
 on:
   push:
@@ -101,17 +101,6 @@ jobs:
           PG_USERNAME: postgres
           PG_PASSWORD: postgres
         run: python manage.py makemigrations --check --dry-run
-
-      # Until S4 switches production over, deploys still run Laravel's
-      # migrations, which now stop at the 138 the Django baseline was taken
-      # from. A 139th would change production and never reach the baseline.
-      - name: Check no new Laravel migration was added
-        run: |
-          count=$(ls backend/database/migrations/*.php | wc -l)
-          if [ "$count" -ne 138 ]; then
-            echo "::error::backend/database/migrations has $count files, not 138. Schema changes are Django migrations now (docs/schema-to-python.md)."
-            exit 1
-          fi
 
   frontend:
     name: Frontend

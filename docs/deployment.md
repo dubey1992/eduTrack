@@ -7,10 +7,9 @@ Before you start, read **Before you let anyone in**.
 
 **What is being deployed.** The API is the Python backend
 (`backend-python/`), running under Passenger as a cPanel Python app, against
-PostgreSQL. PHP is still on the host, but only to run migrations: the schema
-is Laravel's and migrations are the only way it changes — see
-[python-migration.md](python-migration.md). Nothing serves traffic from
-`backend/`, and its document root is never pointed at.
+PostgreSQL. The schema belongs to the Django migrations
+([schema-to-python.md](schema-to-python.md)); no PHP is needed since
+2026-12-16. `backend/` holds only the settings file, `backend/.env`.
 
 ## What you need
 
@@ -18,8 +17,6 @@ is Laravel's and migrations are the only way it changes — see
   you cannot, because on the host this was first deployed to, you could not.
 - **Setup Python App** (CloudLinux Python Selector), Python 3.11 or newer.
 - **PostgreSQL**, with a database and a user you can create.
-- **A PHP 8.3+ CLI binary with `pdo_pgsql`**, for migrations only. Not "PHP
-  8.3+": see below, because the two are not the same thing.
 - A domain (or subdomain) with HTTPS. Let's Encrypt via cPanel's AutoSSL is
   fine, once DNS actually points here.
 
@@ -40,15 +37,6 @@ have its own version of each. All were met on one cPanel account in one day.
 - **Long processes get killed.** `pip install -r requirements.txt` died
   partway every time, always around the compiled packages. Install only what
   is missing, one package per call - `scripts/pip_missing.py`.
-- **`php` and `composer` on PATH may be CGI wrappers.** A CGI binary answers
-  a command line with `Status: 500 Internal Server Error` and an HTML
-  content type, and composer refuses outright: *"cannot be run safely on
-  non-CLI SAPIs"*. Find a real CLI binary and prove it with `php -v`.
-- **The newest PHP is not the one you want, and the oldest is not either.**
-  `composer.json` needs ^8.3, so 8.2 is rejected; but of the six builds on
-  that host, only **ea-php85** carried `pdo_pgsql`, so every other one
-  reached `could not find driver (Connection: pgsql)`. Require both: version
-  and driver.
 - **PostgreSQL may be older than Django allows.** 10.23 against Django 5.1,
   which demands 13+. `config.legacy_postgresql` lowers that one floor, opt
   in through `PG_ENGINE`, and should be deleted the day the server is
@@ -127,9 +115,8 @@ did nothing says so there and nowhere else.
 
 
 
-Put the repository **outside** the web root. Two things on the host use it:
-the Python app, whose application root is `backend-python/`, and PHP, which
-is only ever run by hand for migrations.
+Put the repository **outside** the web root. The Python app uses it; its
+application root is `backend-python/`.
 
 ```
 /home/<account>/edutrack/                 <- repo, not web-accessible
@@ -159,20 +146,11 @@ cd /home/<account>/edutrack/backend-python
 pip install -r requirements.txt
 ```
 
-Then the PHP side, which runs nothing but migrations:
-
-```bash
-cd /home/<account>/edutrack/backend
-composer install --no-dev --optimize-autoloader
-php artisan key:generate
-```
-
 ## 3. Configuration
 
-Copy `backend/.env.example` to `backend/.env`. **One file configures both
-stacks**: PHP reads it for migrations, and Django reads the same file through
-`config/settings.py`, so the two can never be pointed at different databases.
-A real environment variable always beats what is written in the file.
+Copy `backend/.env.example` to `backend/.env`. Django reads it through
+`config/settings.py`. A real environment variable always beats what is
+written in the file.
 
 The ones that hurt if you get them wrong:
 
@@ -182,8 +160,7 @@ The ones that hurt if you get them wrong:
 | `DJANGO_ENCRYPTION_KEY` | a Fernet key | Decrypts the stored SMS, WhatsApp and SMTP credentials. **Changing it makes every credential already stored unreadable.** |
 | `DJANGO_ALLOWED_HOSTS` | `api.<domain>` | Not a wildcard. |
 | `DJANGO_DEBUG` | unset, or `false` | `true` on a public server hands a stack trace, with settings in it, to anyone who can trigger a 500. |
-| `PG_*` | from step 1 | Both stacks read these. |
-| `DB_CONNECTION` | `pgsql` | What `php artisan migrate` uses. Laravel's `pgsql` connection reads the same `PG_*` keys Django does, so there is nothing to keep in step — but left as `mysql` the migrations land in a database nothing reads. |
+| `PG_*` | from step 1 | The database. |
 | `DJANGO_CACHE_DIR` / `DJANGO_MEDIA_ROOT` | writable, outside the web root | Profile photos are served by an authenticated endpoint, never by the web server. |
 | `FRONTEND_URL` | `https://<domain>` | The password-reset link points here, as `<domain>/#/reset-password` - the web app routes on the fragment. |
 | `DJANGO_CORS_ORIGINS` | the web app's real origin, e.g. `https://school365ai.com,https://www.school365ai.com` | Django's key. It now also honours Laravel's `CORS_ALLOWED_ORIGINS` when its own is unset - but not the example's `*`, which is not an origin. The first live sign-in was CORS-blocked because only the Laravel key was set and Django kept its development default; a `Vary: origin` header with no `Access-Control-Allow-Origin` is what that looks like. |
@@ -248,10 +225,10 @@ The distinction exists because the first real deployment of this project
 wrote `== done ==` after every step inside it had failed, and nobody noticed
 until 59 tables turned out to be missing.
 
-**The schema is always Laravel's.** Django's models are `managed = False`;
-migrations are the only way the schema changes, whichever backend serves the
-requests. That is why a PHP binary is needed at all, and the only thing it
-is needed for.
+**The schema is the Django migrations'.** They are the only way it changes.
+A database Laravel built is handed over once by `manage.py adopt_schema`,
+which refuses if the schema differs from the baseline; a new database is
+built from nothing by `migrate`.
 
 **Creating the Super Admin is safe to repeat.** An account that already
 exists is left untouched, so a password its owner has since changed is never

@@ -13,8 +13,9 @@ because `count(*)` never names one - it reads a row from every table and
 touches every field on it, which is the only thing that proves the description
 and the table agree.
 
-Kept rather than thrown away because the tables are still Laravel's, and a
-migration there can move underneath these models at any time. This is how that
+Kept now that the Django migrations own the schema: a hand fix on a server,
+or a migration edited after it ran, can still leave a table that is not what
+the models say. Every deploy runs this after migrating; this is how that
 gets noticed.
 """
 

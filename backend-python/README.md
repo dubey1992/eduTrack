@@ -1,9 +1,9 @@
 # The Python backend
 
 Phase M7 onward of [../docs/python-migration.md](../docs/python-migration.md).
-Django + DRF. This is the API; the old Laravel API in `backend/` was retired and its code removed on
-2026-12-13. `backend/` now only runs the database migrations, so the schema is still Laravel's
-(every model is `managed = False`).
+Django + DRF. This is the API, and it owns the database schema through the Django migrations in
+`school/migrations/` (docs/schema-to-python.md). The old Laravel API and its migrations are gone;
+`backend/` only holds the settings file, `backend/.env`.
 
 ## What exists so far
 
@@ -46,9 +46,8 @@ below answers a `NOT_FOUND` envelope, not an HTML page.
 | `school/queue.py` | the job queue — a table and a cron, because the host has no broker |
 | `school/receipts.py` | the payment receipt, rendered by `xhtml2pdf` |
 | `school/money.py` | every figure a `Decimal`, never a float |
-| `school/models.py` | 41 models, all `managed = False` |
+| `school/models.py` | every table; a schema change is a migration in `school/migrations/` |
 | `school/factories.py` | `factory_boy` equivalents of Laravel's factories |
-| `config/test_runner.py` | builds the test database from unmanaged models |
 | `manage.py check_models` | proves the models still match the real tables |
 
 ## Both backends can serve the same session
@@ -65,42 +64,26 @@ is what makes the cutover a document-root switch that signs nobody out.
 `school/tests/test_interop.py` asserts both, against fixed values produced by
 the running Laravel app rather than by the Python side.
 
-## Django does not own the schema
+## The schema is the migrations'
 
-Every table already exists, created by Laravel's migrations. M1 proved the
-PostgreSQL schema identical to MySQL's, and `schema:diff` still reports no
-differences across 47 tables and 486 columns, so
-there is nothing for Django to build — and `managed = False` on all 41 models
-says so. Every relation is `DO_NOTHING` for the same reason: the foreign keys
-carry their own `ON DELETE` rules, enforced by PostgreSQL, and restating them
-here would mean keeping one decision in two places.
+`school/migrations/0001_baseline` is a frozen copy of the schema Laravel's 138
+migrations built: it runs that exact SQL, so every column keeps Laravel's type
+(timestamps without time zone holding UTC, `json` not `jsonb`). Every later
+change is an ordinary Django migration. Relations stay `DO_NOTHING`: the
+foreign keys carry their own `ON DELETE` rules, enforced by PostgreSQL.
 
-There is no `migrations/` package, deliberately. An empty one makes Django
-treat the app as already migrated and create nothing, which is a confusing way
-to find out.
-
-**Two different claims, two different checks, and neither substitutes for the
-other:**
-
-- `manage.py test school` builds a test database *from the models* and exercises
-  them. It proves the models agree with themselves.
+- `manage.py test school` builds its database by running the migrations, so
+  tests run on the schema production has.
 - `manage.py check_models` reads the *real* database, selecting a row from every
-  table and touching every field. It proves the models agree with Laravel — and
-  it is the one that catches a migration moving underneath them.
+  table and touching every field. Every deploy runs it after migrating.
+- `manage.py makemigrations --check` (in CI) fails when a model changed without
+  a migration.
 
-**That distinction is not theoretical.** M8 shipped a bug where every timestamp
-came back five and a half hours early, and all 156 tests passed — because the
-test database's timestamp columns are `timestamptz` (Django built them) while
-the real ones are `timestamp without time zone` (Laravel built them), and a
-naive datetime takes the machine's local zone when converted. See
-`school/fields.py`. The habit that caught it was asking both backends the same
-question and diffing the answers, which is worth doing for every module:
-
-```bash
-curl -s localhost:8001/api/v1/students -H "Authorization: Bearer $LARAVEL" > a.json
-curl -s localhost:8002/api/v1/students -H "Authorization: Bearer $DJANGO"  > b.json
-diff <(python -m json.tool --sort-keys a.json) <(python -m json.tool --sort-keys b.json)
-```
+**Why the tests run on the migrations.** Until 2026-12-13 they built their
+database from the models, and M8 shipped a bug where every timestamp came back
+five and a half hours early while all 156 tests passed: the test columns were
+`timestamptz` (Django built them), the real ones `timestamp without time zone`
+(Laravel built them). See `school/fields.py`.
 
 ## Running it
 
@@ -113,7 +96,6 @@ python -m venv .venv
 PG_PASSWORD=... .venv/Scripts/python manage.py check_models
 PG_PASSWORD=... .venv/Scripts/python manage.py test school
 
-# Its own port, so Laravel on 8000 and the contract instance on 8001 keep running.
 # DJANGO_DEBUG=true is needed in development; without it DJANGO_SECRET_KEY and
 # DJANGO_ENCRYPTION_KEY (docs/communication.md, "Channels") are required.
 DJANGO_DEBUG=true PG_PASSWORD=... .venv/Scripts/python manage.py runserver 127.0.0.1:8002

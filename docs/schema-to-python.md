@@ -135,6 +135,28 @@ script back restores the old path, and the database backup covers the rest.
     nothing to migrate.
   - Guard since then: the deploy script runs once per commit, so a leftover cron does nothing.
 
+## As built - S5
+
+- **Removed from the repository** (197 files): Laravel's 138 migrations, the starter content's old
+  copy (`school/starter_content/` is the one in use), the Artisan bootstrap, config, routes, public
+  folder and Composer files.
+- **`backend/` keeps only the settings:**
+  - `.env`, which production reads (`settings.ENV_FILE`), stays where it has always been;
+  - `.env.example` lists only keys Python reads (35 Laravel-only keys removed);
+  - `.gitignore` keeps every real `.env*` file out of git;
+  - a README says what the folder is.
+- **`0003_drop_laravel_tables`** drops Laravel's 7 plumbing tables (decision 2) with
+  `DROP TABLE IF EXISTS`. A database built by the Django migrations never had them, so there it does
+  nothing. Nothing in Python read them: the queue uses `queued_jobs`, the cache is files, and
+  sessions are bearer tokens.
+- CI no longer checks the count of Laravel migrations. `CLAUDE.md` §6, §8 and §9, both READMEs and
+  `docs/deployment.md` now describe Django migrations and no PHP.
+- **Checked:**
+  - On a Laravel-built database, 0003 removed exactly the 7 tables and no rows. `check_models`
+    passed, and a second `adopt_schema` and `migrate` did nothing.
+  - On a new database, the three migrations build 110 tables and the 21 pages.
+    `makemigrations --check` is clean.
+
 ## Decisions needed
 
 1. **Build the test database from the migrations (recommended), or keep building it from the models.**

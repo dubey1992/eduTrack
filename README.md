@@ -10,7 +10,7 @@ full phase plan (Phase 0 → Phase 22).
 
 ```
 backend-python/     The API (Django + DRF, PostgreSQL, /api/v1/*)
-backend/            Laravel install kept only to run the database migrations
+backend/            Settings only: backend/.env (from .env.example)
 frontend/            Flutter app (Android + Web, Riverpod, Dio, go_router)
 docs/prototype/       HTML UI/product reference the Flutter app follows
 scripts/              Local dev helper scripts
@@ -19,19 +19,15 @@ CLAUDE.md            Master development spec — read this first
 
 ## Local setup
 
-### Database (`backend/`)
+### Database and API (`backend-python/`)
 
-The schema belongs to the Laravel migrations in `backend/database/migrations/`; nothing else in
-`backend/` is used. PostgreSQL runs on `127.0.0.1:5433` locally (`scripts\start-postgres.ps1`).
+PostgreSQL runs on `127.0.0.1:5433` locally (`scripts\start-postgres.ps1`). The schema belongs to the
+Django migrations in `backend-python/school/migrations/`.
 
-1. `composer install` (PHP 8.3+ with `pdo_pgsql`)
-2. Copy `.env.example` to `.env` and point it at the local PostgreSQL
-3. `php artisan migrate --database=pgsql`
-
-### API (`backend-python/`)
-
-1. `pip install -r requirements.txt`
-2. `python manage.py runserver 8000` — API at `http://localhost:8000/api/v1/`
+1. Copy `backend/.env.example` to `backend/.env` and point it at the local PostgreSQL
+2. `pip install -r requirements.txt`
+3. `python manage.py migrate school`
+4. `python manage.py runserver 8000` — API at `http://localhost:8000/api/v1/`
 
 Run the tests: `python manage.py test`. After a migration, `python manage.py check_models` proves the
 models still describe the tables.

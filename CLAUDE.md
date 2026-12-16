@@ -54,7 +54,7 @@ Schools operate in different countries, so currency is a first-class field:
 
 **Backend:** Python, Django + Django REST Framework, the Django ORM, PostgreSQL, Sanctum-compatible bearer tokens (`school/tokens.py`). REST APIs at `/api/v1/` (e.g. `GET/POST /api/v1/students`, `GET/PATCH/DELETE /api/v1/students/{id}`).
 
-**`backend/` is not the API.** It is a Laravel install kept only to run the database migrations (`php artisan migrate`, see §9). It has no routes and no application code; never add any. The Laravel API was retired after the move to Python (`docs/python-migration.md`) and its code removed on 2026-12-13.
+**`backend/` holds settings only:** `backend/.env`, which production reads, and `.env.example`. Never add code there. The Laravel API was retired after the move to Python (`docs/python-migration.md`) and its code removed on 2026-12-13; its migrations followed on 2026-12-16 (`docs/schema-to-python.md`).
 
 **Deployment constraint:** cPanel shared hosting — PostgreSQL via cPanel, the database-backed queue (`manage.py work_queue`) and cron only if the host supports them (verify; design a cPanel-compatible fallback otherwise), local/cPanel file storage initially (architecture must allow moving to S3 later). **No** Docker, Redis, Kubernetes, microservices, MySQL, or NestJS.
 
@@ -85,7 +85,8 @@ backend-python/
   config/        settings, urls (every /api/v1/ route)
   school/
     views/       thin API views, one module per area
-    models.py    every table (managed = False: the schema is the migrations', see §9)
+    models.py    every table (the schema is the migrations', see §9)
+    migrations/  every schema change, starting from 0001_baseline
     requests.py  resources.py  services.py  policies.py  scope.py  enums.py  errors.py
     <feature>/   larger modules in their own package (fees/, agents/, examinations/, payroll/ ...)
     management/commands/   cron jobs and maintenance commands
@@ -96,7 +97,7 @@ Views stay thin: **Request → Validation (request validator) → Service → Re
 
 ## 9. Database Rules
 
-PostgreSQL, changed only through the Laravel migrations in `backend/database/migrations/` — never manually edit the schema as normal process. Every schema change = a migration there, plus the matching change to `backend-python/school/models.py`; `manage.py check_models` must pass against the migrated schema. Use foreign keys, indexes, unique constraints, transactions (for multi-record writes), correct nullability and data types. Avoid PostgreSQL-specific features that would block a future engine migration.
+PostgreSQL, changed only through the Django migrations in `backend-python/school/migrations/` — never manually edit the schema as normal process. Every schema change = a change to `school/models.py` plus its migration (`manage.py makemigrations school`, reviewed like any code; CI fails a model change without one); `manage.py check_models` must pass against the migrated schema. New columns keep the existing conventions: timestamps without time zone holding UTC (`UtcDateTimeField`), and `json` not `jsonb` (`LaravelJSONField`). Use foreign keys, indexes, unique constraints, transactions (for multi-record writes), correct nullability and data types. Avoid PostgreSQL-specific features that would block a future engine migration.
 
 Before creating a table, document: purpose, fields (with types/required/default/description/validation/relationship/index/unique), lifecycle. No duplicate tables for the same concept — use relationships.
 

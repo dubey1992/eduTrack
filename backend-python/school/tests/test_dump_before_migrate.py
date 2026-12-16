@@ -1,6 +1,6 @@
 """The dump taken before a migration (docs/deployment.md).
 
-The cPanel deploy step runs this immediately before `php artisan migrate`,
+The cPanel deploy step runs this immediately before `manage.py migrate`,
 so it is the rollback for every deploy that changes the schema. Two things
 carry the weight here, and both are about what it refuses to leave behind:
 

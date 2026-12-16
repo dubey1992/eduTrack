@@ -1,17 +1,13 @@
-# backend/ — database migrations only
+# backend/: settings only
 
-This is **not** the API. The API is the Python backend in [`../backend-python/`](../backend-python/).
+There is no code here. The API is the Python backend in [`../backend-python/`](../backend-python/),
+and its database schema is owned by the Django migrations in
+`backend-python/school/migrations/` (docs/schema-to-python.md).
 
-This Laravel install exists for one job: it owns the database schema. Every table and column is
-created or changed by a migration in `database/migrations/`, and every production deploy runs
-`php artisan migrate --force` (`scripts/cpanel-deploy.sh`). Three of those migrations also load the
-starter blog and help pages from `database/content/`.
+This folder only keeps the settings file the backend reads, `backend/.env`. Production's copy has
+always lived here, so it stays here. `.env.example` lists every setting; copy it to `.env` and fill it
+in. Real `.env*` files are never committed (`.gitignore`).
 
-There are no routes, controllers or models here. The Laravel API they belonged to was retired after
-the move to Python and removed on 2026-12-13. Do not add application code back.
-
-## Adding a schema change
-
-1. Add a migration under `database/migrations/`.
-2. Make the matching change to `backend-python/school/models.py`.
-3. Run `php artisan migrate --database=pgsql`, then `python manage.py check_models` in `backend-python/`.
+Until 2026-12-16 this folder held a Laravel install, first the whole API and then only its
+migrations. Both are gone: the API on 2026-12-13 (a17982d) and the migrations in S5 of the
+schema-to-Python plan.

@@ -1,17 +1,11 @@
 """Settings for the Python backend.
 
-Phase M7 of ../docs/python-migration.md. This replaces the Laravel backend in
-backend/, and until it does both run side by side - which is why nothing here
-assumes it owns the database or the port.
-
 Two things are deliberate and easy to undo by accident:
 
-- **The database is not managed by Django.** Every table already exists and was
-  created by Laravel's migrations, and M1 proved the PostgreSQL schema is
-  identical to MySQL's down to the last of 399 columns. Django describes those
-  tables; it does not own them. `managed = False` on every model says so, and
-  the day this backend takes over is the day that changes - deliberately, in
-  its own commit, not as a side effect.
+- **The database schema belongs to the migrations.** Every table is created or
+  changed by a migration in school/migrations/, starting from a frozen copy of
+  the schema Laravel built (docs/schema-to-python.md). The models describe
+  those tables; `check_models` proves they still do.
 - **UTC, everywhere.** eduTrack stores instants in UTC and works out each
   school's local day in application code. A backend that quietly localised
   timestamps would move attendance across a day boundary for any school far
@@ -42,12 +36,8 @@ TESTING = (len(sys.argv) > 1 and sys.argv[1] == "test") or os.environ.get("EDUTR
 if TESTING:
     os.environ["EDUTRACK_TESTING"] = "1"
 
-# One .env, read by both stacks (docs/deployment.md).
-#
-# The schema stays Laravel's - migrations are the only way it changes - so
-# PHP and Python sit on the same host and must not disagree about the
-# database they are pointed at, the encryption key, or the first admin's
-# address. They read the same file.
+# The settings file, backend/.env (docs/deployment.md). It lives in backend/
+# because production's copy always has; nothing else is left in that folder.
 #
 # Loaded here rather than in manage.py or passenger_wsgi.py, because settings
 # is the one place configuration is read and neither of those can forget it.
