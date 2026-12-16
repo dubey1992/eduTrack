@@ -1,6 +1,6 @@
 # Schema to Python - plan (2026-12-13)
 
-**Status: approved 2026-12-13 with the three recommended decisions; S1-S4 LIVE 2026-12-13 (b4464bc); S5 (removing `backend/`) next.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
+**Status: approved 2026-12-13 with the three recommended decisions; S1-S4 LIVE 2026-12-13 (b4464bc); S5 LIVE 2026-12-16 (af0edde). Plan complete.** Step 2 of the PHP clean-up. Step 1 (a17982d) removed the
 retired Laravel API; `backend/` now exists only to run `php artisan migrate`. This plan moves that one
 remaining job to Django, so PHP, Composer and the 98 MB `vendor/` folder leave the server for good.
 
@@ -156,6 +156,19 @@ script back restores the old path, and the database backup covers the rest.
     passed, and a second `adopt_schema` and `migrate` did nothing.
   - On a new database, the three migrations build 110 tables and the 21 pages.
     `makemigrations --check` is clean.
+  - The Python suite passes (4942).
+- **Production, 2026-12-16 10:52 IST (af0edde):**
+  - backup `edutrack-2026-12-16-0522.sql.gz`;
+  - `adopt_schema` had nothing to adopt, and `migrate` applied 0003;
+  - `check_models` passed all 110 models, and the self check returned 200;
+  - the deploy guard recorded `af0edde done`, and the cron was removed after the one run;
+  - then deleted from the server: `backend/vendor`, `backend/storage`, `backend/bootstrap` and
+    `~/composer.phar`. `backend/` there now holds only `.env`, an older `.env` copy, `.env.example`,
+    `.gitignore` and the README;
+  - the old deploy log was renamed `~/edutrack-deploy-until-2026-12-16.log`, because it was too big
+    for cPanel to show;
+  - afterwards: homepage, web app, blog and marketing content 200, protected routes 401. A demo
+    School Admin signed in, read students (495) and signed out.
 
 ## Decisions needed
 
