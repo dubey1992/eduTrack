@@ -1048,6 +1048,7 @@ class AppNav {
   /// area, and its access rule: /examinations/12 is under Examinations.
   static String _listOf(String path) {
     if (RegExp(r'^/examinations/\d+$').hasMatch(path)) return '/examinations';
+    if (RegExp(r'^/students/\d+$').hasMatch(path)) return '/students';
     if (RegExp(r'^/meetings/\d+/classes/\d+$').hasMatch(path)) return '/meetings';
     if (RegExp(r'^/gallery/\d+$').hasMatch(path)) return '/gallery';
     if (RegExp(r'^/agents/\d+$').hasMatch(path)) return '/agents';

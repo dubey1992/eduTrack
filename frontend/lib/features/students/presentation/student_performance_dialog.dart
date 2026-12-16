@@ -21,10 +21,14 @@ import '../../../core/widgets/searchable_dropdown.dart';
 ///
 /// Nothing on this page is invented: a subject with no mark, a term with
 /// nothing before it and a period with no working day all read as a dash.
+///
+/// [embedded] draws the same page without the dialog's frame, for the
+/// Results tab of a student's record (docs/navigation-tabs.md, N3).
 class StudentPerformanceDialog extends ConsumerStatefulWidget {
-  const StudentPerformanceDialog({super.key, required this.student});
+  const StudentPerformanceDialog({super.key, required this.student, this.embedded = false});
 
   final Student student;
+  final bool embedded;
 
   @override
   ConsumerState<StudentPerformanceDialog> createState() => _StudentPerformanceDialogState();
@@ -104,72 +108,93 @@ class _StudentPerformanceDialogState extends ConsumerState<StudentPerformanceDia
     final state = ref.watch(studentPerformanceProvider(student.id));
     final performance = state.value;
 
+    final body = AsyncValueView<StudentPerformance>(
+      value: state,
+      onRetry: () => ref.read(studentPerformanceProvider(student.id).notifier).refresh(),
+      data: (context, performance) => SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TermBar(studentId: student.id, performance: performance),
+            const SizedBox(height: 16),
+            if (performance.term == null)
+              const Text('This school has no terms yet, so there is nothing to report on.')
+            else if (!performance.hasMarks)
+              Text(
+                'No published result in ${performance.term!.name} yet. '
+                'Marks appear here once a test has been published.',
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              )
+            else ...[
+              _Summary(performance: performance),
+              const SizedBox(height: 16),
+              _SubjectTable(performance: performance),
+              if (performance.hasTopics) ...[const SizedBox(height: 20), _Topics(performance: performance)],
+              if (performance.insights.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _Insights(insights: performance.insights),
+              ],
+              if (performance.recommendations.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _Recommendations(recommendations: performance.recommendations),
+              ],
+            ],
+            const SizedBox(height: 20),
+            _Attendance(performance: performance),
+            if (performance.term != null) ...[
+              const SizedBox(height: 20),
+              _Remark(studentId: student.id, performance: performance),
+            ],
+          ],
+        ),
+      ),
+    );
+    final actions = [
+      if (performance != null && performance.hasMarks)
+        TextButton.icon(
+          onPressed: _sending || _downloading ? null : () => _send(performance),
+          icon: _sending
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.mail_outlined, size: 18),
+          label: const Text('Send to guardian'),
+        ),
+      if (performance != null && performance.hasMarks)
+        OutlinedButton.icon(
+          onPressed: _downloading || _sending ? null : () => _download(performance),
+          icon: _downloading
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+          label: const Text('Download PDF'),
+        ),
+    ];
+
+    if (widget.embedded) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (actions.isNotEmpty) ...[
+              Wrap(alignment: WrapAlignment.end, spacing: 8, children: actions),
+              const SizedBox(height: 8),
+            ],
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
+
     return AlertDialog(
       title: Text('Performance · ${student.name}'),
       content: ConstrainedBox(
         // Bounded so the spinner does not stretch the dialog to the whole
         // viewport before the figures arrive.
         constraints: const BoxConstraints(minWidth: 720, maxWidth: 820, maxHeight: 560),
-        child: AsyncValueView<StudentPerformance>(
-          value: state,
-          onRetry: () => ref.read(studentPerformanceProvider(student.id).notifier).refresh(),
-          data: (context, performance) => SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TermBar(studentId: student.id, performance: performance),
-                const SizedBox(height: 16),
-                if (performance.term == null)
-                  const Text('This school has no terms yet, so there is nothing to report on.')
-                else if (!performance.hasMarks)
-                  Text(
-                    'No published result in ${performance.term!.name} yet. '
-                    'Marks appear here once a test has been published.',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  )
-                else ...[
-                  _Summary(performance: performance),
-                  const SizedBox(height: 16),
-                  _SubjectTable(performance: performance),
-                  if (performance.hasTopics) ...[const SizedBox(height: 20), _Topics(performance: performance)],
-                  if (performance.insights.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    _Insights(insights: performance.insights),
-                  ],
-                  if (performance.recommendations.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    _Recommendations(recommendations: performance.recommendations),
-                  ],
-                ],
-                const SizedBox(height: 20),
-                _Attendance(performance: performance),
-                if (performance.term != null) ...[
-                  const SizedBox(height: 20),
-                  _Remark(studentId: student.id, performance: performance),
-                ],
-              ],
-            ),
-          ),
-        ),
+        child: body,
       ),
       actions: [
-        if (performance != null && performance.hasMarks)
-          TextButton.icon(
-            onPressed: _sending || _downloading ? null : () => _send(performance),
-            icon: _sending
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.mail_outlined, size: 18),
-            label: const Text('Send to guardian'),
-          ),
-        if (performance != null && performance.hasMarks)
-          OutlinedButton.icon(
-            onPressed: _downloading || _sending ? null : () => _download(performance),
-            icon: _downloading
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.picture_as_pdf_outlined, size: 18),
-            label: const Text('Download PDF'),
-          ),
+        ...actions,
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
       ],
     );

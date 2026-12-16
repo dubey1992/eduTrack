@@ -89,6 +89,14 @@ class StudentRepository {
     }
   }
 
+  Future<Student> get(int studentId) async {
+    try {
+      return await _api.get(studentId);
+    } on DioException catch (e) {
+      throw failureFromDioException(e);
+    }
+  }
+
   Future<Student> update(
     int studentId, {
     int? classSectionId,

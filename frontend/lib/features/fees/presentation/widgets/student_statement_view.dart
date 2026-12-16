@@ -24,13 +24,16 @@ class StudentStatementView extends ConsumerWidget {
     super.key,
     required this.studentId,
     this.academicYearId,
-    required this.onBack,
+    this.onBack,
     this.canManage = false,
   });
 
   final int studentId;
   final int? academicYearId;
-  final VoidCallback onBack;
+
+  /// Back to the list of students; null where there is no list to go back
+  /// to - the Fees tab of a student's record (docs/navigation-tabs.md, N3).
+  final VoidCallback? onBack;
 
   /// Whether this person records and cancels payments.
   final bool canManage;
@@ -42,17 +45,18 @@ class StudentStatementView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 20, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back),
-              label: Text(context.l10n.staffAllStudents),
+        if (onBack != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 20, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onBack,
+                icon: const Icon(Icons.arrow_back),
+                label: Text(context.l10n.staffAllStudents),
+              ),
             ),
           ),
-        ),
         Expanded(
           child: AsyncValueView<StudentFeeStatement>(
             value: ref.watch(studentStatementProvider(query)),

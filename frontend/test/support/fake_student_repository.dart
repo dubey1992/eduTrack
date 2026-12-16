@@ -349,6 +349,18 @@ class FakeStudentRepository implements StudentRepository {
   }
 
   @override
+  Future<Student> get(int studentId) async {
+    calls.add('get');
+    final failure = failWith['get'];
+    if (failure != null) throw failure;
+
+    return _students.firstWhere(
+      (student) => student.id == studentId,
+      orElse: () => throw const Failure(code: 'NOT_FOUND', message: 'Student not found.'),
+    );
+  }
+
+  @override
   Future<List<StudentEnrollment>> enrollments(int studentId) async {
     calls.add('enrollments');
     final failure = failWith['enrollments'];

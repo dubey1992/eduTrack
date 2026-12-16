@@ -74,6 +74,7 @@ import '../../features/staff_attendance/presentation/staff_attendance_screen.dar
 import '../../features/staff_leave/presentation/staff_leave_screen.dart';
 import '../../features/promotion/presentation/promotion_screen.dart';
 import '../../features/students/presentation/student_list_screen.dart';
+import '../../features/students/presentation/student_record_screen.dart';
 import '../../features/subjects/presentation/subject_list_screen.dart';
 import '../../features/syllabus/presentation/syllabus_screen.dart';
 import '../../features/teaching_reports/presentation/teaching_report_screen.dart';
@@ -392,6 +393,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => OfflineAware(
               online: const StudentListScreen(),
               offline: (snapshot) => OfflineFeeCounterView(snapshot: snapshot),
+            ),
+          ),
+          // One student's record, in tabs (docs/navigation-tabs.md, N3).
+          GoRoute(
+            path: '/students/:id',
+            builder: (context, state) => StudentRecordScreen(
+              studentId: int.parse(state.pathParameters['id']!),
+              initialTab: state.uri.queryParameters['tab'],
             ),
           ),
           GoRoute(path: '/attendance', builder: (context, state) => const AttendanceScreen()),

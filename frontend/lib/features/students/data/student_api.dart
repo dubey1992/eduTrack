@@ -102,6 +102,12 @@ class StudentApi {
     return Student.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// One student, as the record page shows them (docs/navigation-tabs.md, N3).
+  Future<Student> get(int studentId) async {
+    final response = await _dio.get('/students/$studentId');
+    return Student.fromJson(response.data as Map<String, dynamic>);
+  }
+
   Future<Student> update(
     int studentId, {
     int? classSectionId,

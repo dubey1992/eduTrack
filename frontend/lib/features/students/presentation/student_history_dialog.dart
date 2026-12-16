@@ -12,14 +12,41 @@ import '../data/models/student_enrollment.dart';
 ///
 /// Read-only, and open to every role that may see the student: a teacher
 /// asking what a child did last year should not need an administrator.
+///
+/// [embedded] draws the list without the dialog's frame, for the Class
+/// History tab of a student's record (docs/navigation-tabs.md, N3).
 class StudentHistoryDialog extends ConsumerWidget {
-  const StudentHistoryDialog({super.key, required this.student});
+  const StudentHistoryDialog({super.key, required this.student, this.embedded = false});
 
   final Student student;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final historyState = ref.watch(studentEnrollmentsProvider(student.id));
+
+    final body = AsyncValueView<List<StudentEnrollment>>(
+      value: historyState,
+      onRetry: () => ref.read(studentEnrollmentsProvider(student.id).notifier).refresh(),
+      isEmpty: (rows) => rows.isEmpty,
+      emptyBuilder: (context) => const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text(
+          'No years recorded yet. A year appears once the student is placed in a class '
+          'while that year is the current one.',
+        ),
+      ),
+      data: (context, rows) {
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [for (final row in rows) _YearRow(enrollment: row)],
+          ),
+        );
+      },
+    );
+
+    if (embedded) return Padding(padding: const EdgeInsets.all(16), child: body);
 
     return AlertDialog(
       title: Text('History · ${student.name}'),
@@ -27,26 +54,7 @@ class StudentHistoryDialog extends ConsumerWidget {
         // Bounded so the spinner does not stretch the dialog to the full
         // viewport height before the history arrives.
         constraints: const BoxConstraints(minWidth: 460, maxWidth: 460, maxHeight: 420),
-        child: AsyncValueView<List<StudentEnrollment>>(
-          value: historyState,
-          onRetry: () => ref.read(studentEnrollmentsProvider(student.id).notifier).refresh(),
-          isEmpty: (rows) => rows.isEmpty,
-          emptyBuilder: (context) => const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'No years recorded yet. A year appears once the student is placed in a class '
-              'while that year is the current one.',
-            ),
-          ),
-          data: (context, rows) {
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [for (final row in rows) _YearRow(enrollment: row)],
-              ),
-            );
-          },
-        ),
+        child: body,
       ),
       actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
     );

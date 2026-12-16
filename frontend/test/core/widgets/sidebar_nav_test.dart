@@ -197,6 +197,12 @@ void main() {
       expect(AppNav.groupOf('/profile'), isNull);
     });
 
+    test("a student's record answers to Students: its area, its title and who may open it", () {
+      expect(AppNav.findByPath('/students/12')?.path, '/students');
+      expect(AppNav.groupOf('/students/12')!.label, 'People');
+      expect(AppNav.findByPath('/students/abc'), isNull);
+    });
+
     test('a role sees only the areas it has a screen in', () {
       final teacher = AppNav.groupsFor(_user(UserRole.teacher)).map((group) => group.label);
 

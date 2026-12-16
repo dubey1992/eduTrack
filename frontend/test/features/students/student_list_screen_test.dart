@@ -13,6 +13,7 @@ import 'package:edutrack_app/features/students/presentation/student_list_screen.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fake_auth_repository.dart';
 import '../../support/fake_school_class_repository.dart';
@@ -75,8 +76,8 @@ Widget wrap(FakeStudentRepository fake) {
 }
 
 /// The row action buttons only render in the desktop DataTable layout (see
-/// [Breakpoints.desktop]) - the mobile card layout opens the edit dialog on
-/// a plain row tap instead and has no deactivate/activate control at all.
+/// [Breakpoints.desktop]) - the mobile card layout opens the student's record
+/// on a plain row tap instead and has no deactivate/activate control at all.
 /// Types into the search box and waits out the debounce.
 ///
 /// pumpAndSettle alone is not enough: while the debounce timer counts down
@@ -343,5 +344,56 @@ void main() {
     await tester.pumpAndSettle();
 
     await expectLastRowScrollsAbovePagination(tester, find.text('Student Number 20'));
+  });
+
+  group("opening a student's record (docs/navigation-tabs.md, N3)", () {
+    Future<String?> openFrom(WidgetTester tester, Finder target) async {
+      String? opened;
+      final router = GoRouter(
+        initialLocation: '/students',
+        routes: [
+          GoRoute(
+            path: '/students',
+            builder: (context, state) => const Scaffold(body: StudentListScreen()),
+          ),
+          GoRoute(
+            path: '/students/:id',
+            builder: (context, state) {
+              opened = state.uri.toString();
+              return const Scaffold(body: Text('record'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      final fake = FakeStudentRepository(students: [_student]);
+      final app = wrap(fake) as ProviderScope;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: app.overrides,
+          child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      return opened;
+    }
+
+    testWidgets("on a computer, the student's name opens their record", (tester) async {
+      _useDesktopLayout(tester);
+
+      expect(await openFrom(tester, find.byKey(const Key('student-open-1'))), '/students/1');
+    });
+
+    testWidgets('on a phone, tapping the student opens their record', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      expect(await openFrom(tester, find.textContaining('Arjun Kumar')), '/students/1');
+    });
   });
 }

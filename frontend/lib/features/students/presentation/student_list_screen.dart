@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/models/module_access.dart';
@@ -348,12 +349,8 @@ class _StudentListMobile extends StatelessWidget {
                   ),
               ],
             ),
-            onTap: canManage
-                ? () => showDialog(
-                    context: context,
-                    builder: (_) => EditStudentDialog(student: student),
-                  )
-                : null,
+            // Opens the student's record, where Edit is for whoever may (N3).
+            onTap: () => context.go('/students/${student.id}'),
           ),
         );
       },
@@ -401,12 +398,21 @@ class _StudentListDesktop extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(student.name),
+                              Text(
+                                student.name,
+                                key: Key('student-open-${student.id}'),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               Text(student.admissionNumber, style: Theme.of(context).textTheme.bodySmall),
                             ],
                           ),
                         ],
                       ),
+                      // The name opens the student's record (N3).
+                      onTap: () => context.go('/students/${student.id}'),
                     ),
                     DataCell(Text(student.classSectionName ?? '-')),
                     DataCell(Text(student.guardianName)),
