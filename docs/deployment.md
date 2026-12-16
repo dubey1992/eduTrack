@@ -217,11 +217,20 @@ Add it as a cron job (**Every 5 Minutes** while deploying), watch
 takes a lock, so a schedule that fires while it is still working does no
 harm - later runs log `skipped` and exit.
 
+**It deploys each commit once.** A run that gets to the end writes the commit
+and its result (`done` or `failed`) to `~/edutrack-deploy-last`. Later runs on
+the same commit exit at once, writing nothing: no backup and no log line. A
+forgotten cron therefore costs nothing; on 2026-12-13 one filled the disk with
+a backup every minute. To run again on the same commit, for example after
+fixing a failed step, create an empty `~/edutrack-redeploy`. It is used once.
+A new commit, or a pending CGI or HTTPS marker, also lets a run through.
+
 In order, it: installs whatever Python requirements are missing; dumps the
-database if there is anything in it; finds a PHP 8.3+ CLI binary that has
-`pdo_pgsql`; runs `composer install --no-dev`; runs `php artisan migrate
---force`; creates the Super Admin; runs `check_models`; restarts Passenger;
-and finally calls the WSGI application directly to see whether it answers.
+database if there is anything in it; hands a Laravel-built schema over to the
+Django migrations (`manage.py adopt_schema`, once) and runs `manage.py migrate
+school`; creates the Super Admin; runs `check_models`; rebuilds the public
+website; restarts Passenger; and finally calls the WSGI application directly
+to see whether it answers.
 
 **Read the last line of the log, not the middle.** It is either
 

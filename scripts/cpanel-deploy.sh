@@ -32,6 +32,34 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
+# Once per commit. The deploy cron fires every minute and is meant to be
+# removed as soon as the log says done, but on 2026-12-13 the host became
+# unreachable and it could not be: it redeployed the same commit 1,213 times,
+# each run with a fresh database backup, until the disk quota was full and
+# the API answered 500 for two days (docs/schema-to-python.md, S4). A run that
+# got to the end records the commit it deployed, in success or failure, and
+# later runs on that commit stop here before writing anything at all.
+#
+# To run again on the same commit - after fixing a failed step, say - put an
+# empty file named edutrack-redeploy in the home directory. It is used once.
+# A pending CGI or HTTPS marker (below) also lets a run through, since that
+# is somebody asking for a run on purpose.
+LAST_FILE="$HOME_DIR/edutrack-deploy-last"
+HEAD_COMMIT="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)"
+
+if [ -f "$HOME_DIR/edutrack-redeploy" ]; then
+  rm -f "$HOME_DIR/edutrack-redeploy"
+elif [ -n "$HEAD_COMMIT" ] && [ -f "$LAST_FILE" ] &&
+  [ "$(head -1 "$LAST_FILE")" = "$HEAD_COMMIT" ] &&
+  [ ! -f "$HOME_DIR/edutrack-install-cgi" ] && [ ! -f "$HOME_DIR/edutrack-force-https" ]; then
+  exit 0
+fi
+
+# Called once a run has got to the end, whatever the result.
+record_deployed_commit() {
+  [ -n "$HEAD_COMMIT" ] && printf '%s\n%s\n' "$HEAD_COMMIT" "$1" > "$LAST_FILE"
+}
+
 # Counted, because the first real deploy wrote "== done ==" after every
 # single step inside it had failed - migrations, Super Admin and all 59
 # tables - and the only way anybody found out was reading 2,000 lines of
@@ -168,8 +196,11 @@ if [ "$FAILURES" -eq 0 ]; then
   # A marker that says the install finished, so a repeating cron can be
   # told to leave it alone without anybody reading the log.
   touch "$HOME_DIR/edutrack-deployed"
+  record_deployed_commit "done"
 else
   echo "== done, WITH $FAILURES FAILED STEP(S) - search the log for FAILED ==" >> "$LOG"
+  echo "Not retried on this commit: fix the cause, then create ~/edutrack-redeploy or push a new commit." >> "$LOG"
   rm -f "$HOME_DIR/edutrack-deployed"
+  record_deployed_commit "failed"
   exit 1
 fi

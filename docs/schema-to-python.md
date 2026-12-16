@@ -133,8 +133,7 @@ script back restores the old path, and the database backup covers the rest.
     last complete one, `edutrack-2026-12-14-0418.sql.gz`.
   - The schema and data were not affected. Every run after the first found nothing to adopt and
     nothing to migrate.
-  - Lesson: the deploy script should not run again for a commit it has already deployed. Then a
-    leftover cron does nothing (proposed, not built).
+  - Guard since then: the deploy script runs once per commit, so a leftover cron does nothing.
 
 ## Decisions needed
 
