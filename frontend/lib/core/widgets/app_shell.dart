@@ -8,6 +8,7 @@ import '../../features/auth/application/auth_notifier.dart';
 import '../../features/school_logo/application/school_logo_controller.dart';
 import '../../features/school_logo/presentation/logo_prompt.dart';
 import '../../features/school_logo/presentation/school_logo_image.dart';
+import '../../features/search/presentation/search_dialog.dart';
 import '../routing/app_nav.dart';
 import '../routing/nav_groups.dart';
 import 'account_menu.dart';
@@ -56,6 +57,12 @@ class _AppShellState extends ConsumerState<AppShell> {
             style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(fontSize: 18),
           ),
           actions: [
+            IconButton(
+              key: const Key('header-search'),
+              icon: const Icon(Icons.search),
+              tooltip: 'Search',
+              onPressed: () => showAppSearch(context),
+            ),
             const YearSwitch(compact: true),
             const _ProfileButton(),
             // The phone's only way out - the desktop topbar's actions are not
@@ -111,21 +118,31 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// Ctrl + B folds the side panel, as in most editors (asked for
-  /// 2026-11-17). Listened for app-wide rather than through a Focus here: a
-  /// click on an empty part of the page takes the focus away from the shell,
-  /// and the shortcut should still work then.
+  /// 2026-11-17), and Ctrl + K opens search (docs/navigation-tabs.md).
+  /// Listened for app-wide rather than through a Focus here: a click on an
+  /// empty part of the page takes the focus away from the shell, and the
+  /// shortcuts should still work then.
   bool _onKey(KeyEvent event) {
-    final ctrlB =
-        event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.keyB &&
-        HardwareKeyboard.instance.isControlPressed &&
-        !HardwareKeyboard.instance.isShiftPressed &&
-        !HardwareKeyboard.instance.isAltPressed;
-    if (!ctrlB || !mounted) return false;
+    final keyboard = HardwareKeyboard.instance;
+    final ctrlOnly =
+        event is KeyDownEvent && keyboard.isControlPressed && !keyboard.isShiftPressed && !keyboard.isAltPressed;
+    if (!ctrlOnly || !mounted) return false;
 
-    ref.read(navPanelOpenProvider.notifier).toggle();
-    return true;
+    if (event.logicalKey == LogicalKeyboardKey.keyB) {
+      ref.read(navPanelOpenProvider.notifier).toggle();
+      return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.keyK) {
+      // Not a second search over the first.
+      if (_searchOpen) return true;
+      _searchOpen = true;
+      showAppSearch(context).whenComplete(() => _searchOpen = false);
+      return true;
+    }
+    return false;
   }
+
+  bool _searchOpen = false;
 
   /// After the first frame of a signed-in session, a School Admin whose
   /// school has no logo is asked for one. Marked as asked before the dialog
@@ -205,6 +222,24 @@ class _Topbar extends ConsumerWidget {
               ],
             ),
           ),
+          // One box for any screen, student or member of staff; Ctrl + K too.
+          OutlinedButton.icon(
+            key: const Key('header-search'),
+            onPressed: () => showAppSearch(context),
+            icon: const Icon(Icons.search, size: 18),
+            label: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(text: 'Search  '),
+                  TextSpan(
+                    text: 'Ctrl K',
+                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
           // The year every year-based screen is showing (decided 2026-11-05).
           const YearSwitch(),
           const SizedBox(width: 8),

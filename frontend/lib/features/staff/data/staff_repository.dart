@@ -64,8 +64,6 @@ class StaffRepository {
     }
   }
 
-  /// Email and password are optional for a Bus Attendant only - see
-  /// [StaffApi.create].
   Future<StaffProfile> get(int staffProfileId) async {
     try {
       return await _api.get(staffProfileId);
@@ -74,6 +72,8 @@ class StaffRepository {
     }
   }
 
+  /// Email and password are optional for a Bus Attendant only - see
+  /// [StaffApi.create].
   Future<StaffProfile> create({
     required String firstName,
     required String lastName,
