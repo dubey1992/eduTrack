@@ -1,6 +1,6 @@
 # Fewer Menu Items, Tabs Inside: Navigation Plan
 
-**Status (2026-11-06): S2 chosen and built (icon strip + list, prototype colours). Bottom bar, search and "setup screens step back" not built yet.**
+**Status (2026-11-06): S2 chosen and built (icon strip + list, prototype colours). 2026-12-16: the user chose all four remaining pieces - phone bottom bar, search / Ctrl+K, setup screens step back, and tabs inside a student's and a staff member's record (N3). Building after automation A1.**
 
 ## The problem
 

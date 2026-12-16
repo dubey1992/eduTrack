@@ -1,6 +1,6 @@
 # Less Manual Work: Automation Plan
 
-**Status (2026-11-05): plan only. Nothing is built until the user approves it.**
+**Status: approved 2026-12-16 with all four decisions as recommended (below). Building slice by slice, A1 first.**
 
 Customers will not keep an app that asks for the same thing twice, or one
 that waits for someone to remember a chore. This plan lists where the product
@@ -208,11 +208,22 @@ go-ahead. Each slice also adds:
 - a test proving the job **does nothing the second time** it runs;
 - an entry in `test_automation_chains.py`.
 
-## Decisions needed from the user
+## Decisions (taken 2026-12-16)
 
-- **D1:** Schools already live: are new automations **off until an admin
-  switches them on** (recommended), or on for everyone?
-- **D2:** Approve the small `nudges_sent` table (A4).
-- **D3:** Approve the two timetable tables (A5), or leave A5 out for now.
-- **D4:** Is a weekly principal summary email acceptable despite Phase 20's
-  "no scheduling"?
+- **D1:** new automations are **off for schools already live** until an
+  admin switches them on, and on for schools created after they ship. Each
+  switch is a setting of the module it belongs to, in the existing
+  Settings → Modules screen (the pattern the staff reminders use), not a new
+  screen.
+- **D2:** the `nudges_sent` table (A4) is approved.
+- **D3:** the two timetable tables (A5), `class_subject_loads` and
+  `timetable_substitutions`, are approved.
+- **D4:** the weekly principal summary (A6) is allowed as an exception to
+  Phase 20's "no scheduling", **off by default** for every school.
+
+## Already built before this plan started
+
+- A1's reminder: `send_staff_reminders` already reminds teachers of reports
+  still owed after the last period (`teaching_reports.remind_reports_owed`,
+  2026-11-18), skips teachers on leave, and is off for schools already live.
+  A1 does not build a second one.
