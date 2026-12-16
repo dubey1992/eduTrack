@@ -187,7 +187,20 @@ jobs:
         # flavours and Gradle refuses to guess (docs/teacher-app.md, T0). No
         # signing key here, so a release build would fall back to the debug
         # key; a debug build says the same thing about whether it compiles.
-        run: flutter build apk --debug --flavor driver --target lib/main_driver.dart
+        #
+        # Up to three tries. This is the first Gradle build of the job, so it
+        # downloads Gradle and every Android dependency, and it failed now and
+        # then (runs 289 and 292) and passed on the next run with no code
+        # change. A real compile error still fails, after the third try.
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --debug --flavor driver --target lib/main_driver.dart; then
+              exit 0
+            fi
+            echo "::warning::Driver app build failed on attempt $attempt of 3."
+            [ "$attempt" -lt 3 ] && sleep 30
+          done
+          exit 1
 
       - name: Build the teacher app
         run: flutter build apk --debug --flavor teacher --target lib/main_teacher.dart
