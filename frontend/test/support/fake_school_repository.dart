@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/network/paginated_response.dart';
 import 'package:edutrack_app/features/schools/data/models/school.dart';
+import 'package:edutrack_app/features/schools/data/models/school_provisioning.dart';
 import 'package:edutrack_app/features/schools/data/models/subdomain_check.dart';
 import 'package:edutrack_app/features/schools/data/models/working_week.dart';
 import 'package:edutrack_app/features/schools/data/models/timezone_option.dart';
@@ -232,6 +235,47 @@ class FakeSchoolRepository implements SchoolRepository {
   /// Addresses the fake server says another school has.
   Set<String> takenSubdomains = {};
   Failure? failCheckWith;
+
+  /// Each school's set-up as the server would answer it; a school not here is
+  /// ready with every step done.
+  final Map<int, SchoolProvisioning> provisioningOf = {};
+  Failure? failProvisioningWith;
+  Failure? failRetryWith;
+
+  /// Gates a retry so a test can see the button while it is busy.
+  Completer<void>? retryGate;
+  final List<int> retriedSchools = [];
+
+  static const readySetUp = SchoolProvisioning(
+    status: SchoolProvisioning.ready,
+    steps: [
+      ProvisioningStep(step: 'address', label: 'School address', status: 'done', detail: 'abc.school365ai.com'),
+      ProvisioningStep(step: 'database', label: 'Database', status: 'skipped'),
+      ProvisioningStep(step: 'first_admin', label: 'First School Admin', status: 'done', detail: 'ada@abc.test'),
+    ],
+  );
+
+  @override
+  Future<SchoolProvisioning> provisioning(int schoolId) async {
+    if (failProvisioningWith != null) throw failProvisioningWith!;
+    return provisioningOf[schoolId] ?? readySetUp;
+  }
+
+  @override
+  Future<SchoolProvisioning> retryProvisioning(int schoolId) async {
+    retriedSchools.add(schoolId);
+    await retryGate?.future;
+    if (failRetryWith != null) throw failRetryWith!;
+    final setUp = provisioningOf[schoolId] = const SchoolProvisioning(
+      status: SchoolProvisioning.inProgress,
+      steps: [
+        ProvisioningStep(step: 'address', label: 'School address', status: 'done'),
+        ProvisioningStep(step: 'database', label: 'Database', status: 'skipped'),
+        ProvisioningStep(step: 'first_admin', label: 'First School Admin', status: 'pending'),
+      ],
+    );
+    return setUp;
+  }
 
   /// Every address check asked, as (subdomain, name, schoolId).
   final List<(String?, String?, int?)> subdomainChecks = [];

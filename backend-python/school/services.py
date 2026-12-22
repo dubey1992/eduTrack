@@ -33,6 +33,7 @@ from . import (
     payment_items,
     permissions,
     platform_messaging,
+    provisioning,
     queue,
     roll_numbers,
     route_paths,
@@ -673,6 +674,10 @@ class SchoolService:
             # admin's and their welcome already said so (docs/onboarding.md).
             queue.push(WELCOME_SCHOOL, {"school_id": school.id, "admin_user_id": getattr(first_admin, "id", None)})
 
+            # Its set-up, step by step, for the Super Admin to follow
+            # (docs/multi-tenant.md, T3). A branch is set up with its group.
+            provisioning.start(school)
+
         return school
 
     @staticmethod
@@ -684,12 +689,17 @@ class SchoolService:
 
         # A branch that has left its group is a tenant again, and needs an
         # address of its own.
-        if school.parent_school_id is None and not school.subdomain:
+        left_its_group = school.parent_school_id is None and not school.subdomain
+        if left_its_group:
             school.subdomain = subdomains.suggest(school.name, school_id=school.id)
 
         school.updated_at = timezone.now()
         school.save()
         audit.updated("schools", school, before)
+
+        # Now a tenant of its own, so it is set up as one.
+        if left_its_group:
+            provisioning.start(school)
 
         return school
 

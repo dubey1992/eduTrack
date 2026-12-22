@@ -72,19 +72,24 @@ class TheSchemaIsDescribed(TestCase):
         # (M12, 8.4). Then gallery_events and gallery_photos, events with
         # photos for the Family app (M12, 8.6).
         #
+        # Then school_provisioning_steps, a school's set-up step by step
+        # (docs/multi-tenant.md, T3, 2026-12-22) - the first table made after
+        # the baseline, by migration 0005.
+        #
         # If this number moves again, either a table arrived without a model
         # or a model was invented for a table that is not there. Changing the
         # number is how that gets noticed; it should never be done to make a
         # test pass.
         from django.apps import apps
 
-        self.assertEqual(110, len(list(apps.get_app_config("school").get_models())))
+        self.assertEqual(111, len(list(apps.get_app_config("school").get_models())))
 
     def test_django_owns_every_table_and_the_baseline_builds_them_all(self):
         # Since docs/schema-to-python.md S1 the migrations in school/migrations
         # own the schema. Every model is managed, and every model's table is
-        # one the baseline creates - a model with no table behind it would only
-        # fail at the first query that touched it.
+        # one the baseline creates or a later migration adds (listed here) - a
+        # model with no table behind it would only fail at the first query that
+        # touched it.
         import re
         from pathlib import Path
 
@@ -96,7 +101,10 @@ class TheSchemaIsDescribed(TestCase):
 
         self.assertTrue(all(model._meta.managed for model in found))
         self.assertEqual(110, len(created))
-        self.assertEqual(set(), {model._meta.db_table for model in found} - created)
+        since_the_baseline = {
+            "school_provisioning_steps",  # 0005 (docs/multi-tenant.md, T3)
+        }
+        self.assertEqual(set(), {model._meta.db_table for model in found} - created - since_the_baseline)
 
 
 class TheFactoriesBuildASchool(TestCase):

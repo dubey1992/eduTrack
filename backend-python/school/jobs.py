@@ -21,6 +21,8 @@ from . import dates, mailer, notifications, platform_messaging, progress_reports
 from . import route_paths  # noqa: F401
 # Registers the agent notices' email job (docs/agents.md, AG6).
 from .agents import notices as agent_notices  # noqa: F401
+# Registers the school set-up job (docs/multi-tenant.md, T3).
+from . import provisioning  # noqa: F401
 from .enums import MessageChannel, MessageStatus, SchoolCategory, UserRole, UserStatus
 from .gateways import Result, Template
 from .clock import DATE_TIME, SchoolClock

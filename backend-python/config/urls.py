@@ -264,6 +264,8 @@ urlpatterns = [
     path("api/v1/schools/<int:school_id>/logo", schools.logo),
     path("api/v1/schools/<int:school_id>/activate", schools.activate),
     path("api/v1/schools/<int:school_id>/deactivate", schools.deactivate),
+    path("api/v1/schools/<int:school_id>/provisioning", schools.provisioning_steps),
+    path("api/v1/schools/<int:school_id>/provisioning/retry", schools.provisioning_retry),
     path("api/v1/timezones", timezones.index),
     # -- users -------------------------------------------------------------
     path("api/v1/users", users.collection),

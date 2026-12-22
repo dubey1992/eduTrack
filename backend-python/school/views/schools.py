@@ -20,13 +20,13 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .. import photos, school_logo, subdomains
+from .. import photos, provisioning, school_logo, subdomains
 from ..enums import SchoolStatus
 from ..models import EarlyAccessRequest, School
 from ..pagination import LaravelPagination
 from ..policies import SchoolPolicy, authorize
 from ..requests import StoreSchoolRequest, UpdateSchoolRequest
-from ..resources import school_resource
+from ..resources import provisioning_resource, school_resource
 from ..services import EarlyAccessService, SchoolService
 
 # As many pins as a map is worth drawing. A platform with more schools than
@@ -268,6 +268,29 @@ def set_status(request, school_id: int, status_value: str) -> Response:
     SchoolService.set_status(school, status_value)
 
     return Response(school_resource(reload(school.id)))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def provisioning_steps(request, school_id: int) -> Response:
+    """Where the school's set-up stands, step by step (docs/multi-tenant.md,
+    T3). Super Admin only."""
+    school = get_object_or_404(School, pk=school_id)
+    authorize(SchoolPolicy.provisioning(request.user, school))
+
+    return Response(provisioning_resource(school))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def provisioning_retry(request, school_id: int) -> Response:
+    """Runs the failed or stuck steps again. Super Admin only."""
+    school = get_object_or_404(School, pk=school_id)
+    authorize(SchoolPolicy.provisioning(request.user, school))
+
+    provisioning.retry(school)
+
+    return Response(provisioning_resource(school), status=status.HTTP_202_ACCEPTED)
 
 
 def reload(school_id: int) -> School:

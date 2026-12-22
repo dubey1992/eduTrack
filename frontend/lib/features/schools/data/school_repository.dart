@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
 import 'models/school.dart';
+import 'models/school_provisioning.dart';
 import 'models/subdomain_check.dart';
 import 'models/working_week.dart';
 import 'models/timezone_option.dart';
@@ -181,6 +182,24 @@ class SchoolRepository {
   Future<SubdomainCheck> checkSubdomain({String? subdomain, String? name, int? schoolId}) async {
     try {
       return await _api.checkSubdomain(subdomain: subdomain, name: name, schoolId: schoolId);
+    } on DioException catch (e) {
+      throw failureFromDioException(e);
+    }
+  }
+
+  /// Where the school's set-up stands (docs/multi-tenant.md, T3).
+  Future<SchoolProvisioning> provisioning(int schoolId) async {
+    try {
+      return await _api.provisioning(schoolId);
+    } on DioException catch (e) {
+      throw failureFromDioException(e);
+    }
+  }
+
+  /// Runs the failed or stuck steps again.
+  Future<SchoolProvisioning> retryProvisioning(int schoolId) async {
+    try {
+      return await _api.retryProvisioning(schoolId);
     } on DioException catch (e) {
       throw failureFromDioException(e);
     }

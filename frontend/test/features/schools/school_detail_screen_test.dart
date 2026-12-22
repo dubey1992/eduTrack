@@ -111,6 +111,25 @@ void main() {
     expect(find.byKey(const Key('school-agent-card')), findsNothing);
   });
 
+  testWidgets("the school's set-up is the Super Admin's to see - nobody else's", (tester) async {
+    tester.view.physicalSize = const Size(1400, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrap(FakeSchoolRepository(schools: [_school()])));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('school-provisioning-card')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      wrap(
+        FakeSchoolRepository(schools: [_school()]),
+        actor: const AuthenticatedUser(id: 2, name: 'Group', email: 'group@example.com', role: UserRole.groupAdmin),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('school-provisioning-card')), findsNothing);
+  });
+
   testWidgets('it shows the facts somebody opened it for', (tester) async {
     await tester.pumpWidget(wrap(FakeSchoolRepository(schools: [_school()])));
     await tester.pumpAndSettle();

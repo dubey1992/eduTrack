@@ -99,6 +99,18 @@ class AgentStatus(models.TextChoices):
     DEACTIVATED = "deactivated", "Deactivated"
 
 
+class ProvisioningStatus(models.TextChoices):
+    """Where one step of setting a school up stands (docs/multi-tenant.md, T3).
+    Skipped is a step this host has nothing to do for - today, the database,
+    which is shared until each school has its own (T5)."""
+
+    PENDING = "pending", "Waiting"
+    RUNNING = "running", "Running"
+    DONE = "done", "Done"
+    SKIPPED = "skipped", "Not needed"
+    FAILED = "failed", "Failed"
+
+
 class AgentCommissionKind(models.TextChoices):
     EARNED = "earned", "Earned"
     REVERSAL = "reversal", "Reversed"

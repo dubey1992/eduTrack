@@ -123,6 +123,12 @@ class SchoolPolicy:
     def set_status(actor: User, school=None) -> bool:
         return actor.role == UserRole.SUPER_ADMIN
 
+    @staticmethod
+    def provisioning(actor: User, school=None) -> bool:
+        """A school's set-up steps (docs/multi-tenant.md, T3): the platform's
+        business, not the school's - its admins never see them."""
+        return actor.role == UserRole.SUPER_ADMIN
+
 
 class SchoolOwnedPolicy:
     """The shape most school-owned records share - the academic set-up.

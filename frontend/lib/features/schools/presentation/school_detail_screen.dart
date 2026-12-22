@@ -18,6 +18,7 @@ import '../../school_logo/presentation/school_logo_card.dart';
 import '../application/school_detail_notifier.dart';
 import '../data/models/school.dart';
 import 'edit_school_dialog.dart';
+import 'widgets/school_provisioning_card.dart';
 
 /// One school, on a page of its own.
 ///
@@ -101,6 +102,9 @@ class _Detail extends ConsumerWidget {
                 // Who signed the school up, and their commission rate
                 // (docs/agents.md) - the platform's business alone.
                 SchoolAgentCard(schoolId: school.id, schoolName: school.name),
+                const SizedBox(height: 16),
+                // How far its set-up has got (docs/multi-tenant.md, T3).
+                SchoolProvisioningCard(schoolId: school.id),
                 const SizedBox(height: 16),
               ],
               // One map, not two of the same place stacked. Somebody who

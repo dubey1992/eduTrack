@@ -1167,3 +1167,18 @@ class PayoutNotAllowed(ApiError):
     status_code = status.HTTP_409_CONFLICT
     error_code = "PAYOUT_NOT_ALLOWED"
 
+
+class NothingToRetry(ApiError):
+    """A school's set-up was retried with no step failed or stuck
+    (docs/multi-tenant.md, T3): running it again would do nothing, or race
+    the worker already on it."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "NOTHING_TO_RETRY"
+
+
+class NotATenant(ApiError):
+    """A branch has no set-up of its own: it is set up with its group."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "NOT_A_TENANT"

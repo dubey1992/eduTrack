@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
 import 'models/school.dart';
+import 'models/school_provisioning.dart';
 import 'models/subdomain_check.dart';
 import 'models/timezone_option.dart';
 
@@ -45,6 +46,16 @@ class SchoolApi {
       queryParameters: {'subdomain': ?subdomain, 'name': ?name, 'school_id': ?schoolId},
     );
     return SubdomainCheck.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<SchoolProvisioning> provisioning(int schoolId) async {
+    final response = await _dio.get('/schools/$schoolId/provisioning');
+    return SchoolProvisioning.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<SchoolProvisioning> retryProvisioning(int schoolId) async {
+    final response = await _dio.post('/schools/$schoolId/provisioning/retry');
+    return SchoolProvisioning.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<School> create(Map<String, dynamic> payload) async {

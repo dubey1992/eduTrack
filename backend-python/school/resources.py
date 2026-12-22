@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from django.utils import timezone
 
-from . import dates, mailer, modules, money, notice_attachments, payment_items, permissions, school_logo, sms, student_photos, subdomains, teaching_report_photos, syllabus_scope, whatsapp, working_hours
+from . import dates, mailer, modules, money, notice_attachments, payment_items, permissions, provisioning, school_logo, sms, student_photos, subdomains, teaching_report_photos, syllabus_scope, whatsapp, working_hours
 from .clock import DATE, DATE_TIME, TIME, SchoolClock
 from .enums import SchoolCategory, DemoRequestStatus, EarlyAccessStatus, PreferredTime, AnnouncementChannels, AttendanceAlertMode, MessageCategory, MessageChannel, MessageDeliveryStatus, MessageEvent, MessageStatus, UserRole
 from .fields import as_utc
@@ -1826,3 +1826,26 @@ def attendant_access_resource(credential, devices) -> dict:
         "devices": [attendant_device_resource(device) for device in devices],
     }
 
+
+def provisioning_resource(school) -> dict:
+    """A school's set-up (docs/multi-tenant.md, T3): the whole, then each
+    step. A branch has none of its own."""
+    if not provisioning.is_tenant(school):
+        return {"status": provisioning.BRANCH, "steps": []}
+
+    rows = provisioning.steps_of(school)
+    return {
+        "status": provisioning.overall(rows),
+        "steps": [
+            {
+                "step": row.step,
+                "label": provisioning.LABELS.get(row.step, row.step),
+                "status": row.status,
+                "detail": row.detail,
+                "attempts": row.attempts,
+                "started_at": timestamp(row.started_at),
+                "finished_at": timestamp(row.finished_at),
+            }
+            for row in rows
+        ],
+    }

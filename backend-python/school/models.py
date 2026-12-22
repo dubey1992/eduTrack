@@ -1554,6 +1554,33 @@ class SchoolBreak(models.Model):
         db_table = 'school_breaks'
 
 
+class SchoolProvisioningStep(models.Model):
+    """One step of setting a school up as a tenant - its address, its
+    database, its first School Admin (docs/multi-tenant.md, T3). One row per
+    school and step, so the Super Admin sees where a new school stands and
+    what failed. Only schools with an address of their own have rows; a
+    branch is set up with its group."""
+
+    id = models.BigAutoField(primary_key=True)
+    school = models.ForeignKey('School', models.CASCADE)
+    step = models.CharField(max_length=30)
+    status = models.CharField(max_length=20)
+    attempts = models.IntegerField(default=0)
+    # What happened, in words for the Super Admin - the address made, or why
+    # the step failed. Never a stack trace.
+    detail = models.CharField(max_length=500, blank=True, null=True)
+    started_at = UtcDateTimeField(blank=True, null=True)
+    finished_at = UtcDateTimeField(blank=True, null=True)
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'school_provisioning_steps'
+        constraints = [
+            models.UniqueConstraint(fields=['school', 'step'], name='school_provisioning_steps_school_step_unique'),
+        ]
+
+
 class PersonalAccessToken(models.Model):
     """The one framework table this backend describes.
 

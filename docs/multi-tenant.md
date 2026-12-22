@@ -1,6 +1,6 @@
 # Multi-tenant: a subdomain and a database per school
 
-Status: **T1 + T2 built 2026-12-22** (not deployed); T3-T7 not started. Asked for 2026-12-22. D1-D4 decided
+Status: **T1 + T2 + T3 built 2026-12-22** (not deployed); T4-T7 not started. Asked for 2026-12-22. D1-D4 decided
 2026-12-22 (below). **Target host changed 2026-12-22: production moves from
 cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
 
@@ -222,3 +222,46 @@ T1-T4 and T7 are needed whichever way D1 goes.
 - Needed on AWS before it works live: wildcard DNS `*.school365ai.com` and a
   wildcard certificate (D8), and `TENANT_BASE_DOMAIN` set. Until then nothing
   changes for the live site: no school address is ever reached.
+
+## T3 as built (2026-12-22)
+
+- Table `school_provisioning_steps` (migration `0005`): one row per tenant and
+  step - `step`, `status` (pending / running / done / skipped / failed),
+  `attempts`, `detail` (words for the Super Admin, never a trace),
+  `started_at`, `finished_at`; unique on (school, step). Branches have none.
+- Steps, in order (`school/provisioning.py` `STEPS`):
+  1. **address** - the school has a valid address; one is made from the name
+     if it has none.
+  2. **database** - *skipped* for now ("Uses the shared database until each
+     school has its own"); T5 makes it create and migrate the school's
+     database.
+  3. **first_admin** - an active School Admin exists; otherwise failed with
+     "No active School Admin yet. Add one in Users, then retry."
+- Add School (and a branch leaving its group) writes the steps and queues
+  `provision_school` in the same save. The worker runs waiting steps in order,
+  claims each one by flipping pending -> running so two workers never run the
+  same step, never reruns a done step, and stops at the first failure. A
+  failure is recorded on the step rather than thrown, so the queue does not
+  retry it blindly.
+- Not changed: a school is usable from the moment it is saved, as before.
+  While all schools share one database the steps only confirm what Add School
+  made. In T5 a school waits for its database step.
+- The DNS/SSL step in the slice table is not needed on AWS: one wildcard
+  record and certificate cover every school (D8).
+- `GET /api/v1/schools/{id}/provisioning` -> `{status: ready | in_progress |
+  failed | branch, steps: [{step, label, status, detail, attempts,
+  started_at, finished_at}]}`; `POST .../provisioning/retry` (202) puts failed
+  steps, and steps stuck running over 15 minutes, back to waiting and queues
+  the job; audited as `school.provisioning_retried`. 409 `NOTHING_TO_RETRY`,
+  409 `NOT_A_TENANT` for a branch. Super Admin only; every other role 403.
+- The migration records existing schools: address done, database skipped,
+  first School Admin done (or failed where the school has no active one - 2
+  schools in dev).
+- Flutter: a "Set-up" card on the school's page (Super Admin only): Ready /
+  Setting up / Needs attention, each step with what it did, Refresh, and
+  "Retry failed steps".
+- Tests: `test_school_provisioning_api.py` (25); Flutter
+  `school_provisioning_card_test.dart` and the school page's DENY test.
+- Website sign-up creating an In Trial school (D3) is the next slice, on top
+  of this: it calls the same `SchoolService.create`, so its school is set up
+  by the same steps.
