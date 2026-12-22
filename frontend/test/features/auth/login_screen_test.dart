@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/network/dio_client.dart';
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/features/auth/data/auth_repository.dart';
+import 'package:edutrack_app/features/auth/data/school_at_address_repository.dart';
 import 'package:edutrack_app/features/auth/presentation/login_screen.dart';
 import 'package:edutrack_app/features/auth/presentation/widgets/website_links.dart';
 import 'package:flutter/material.dart';
@@ -225,6 +227,104 @@ void main() {
       expect(find.byKey(const Key('login-logo')), findsOneWidget);
       expect(find.textContaining("Parent? You don't need to sign in."), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
+    });
+  });
+
+  group("at a school's own address (docs/multi-tenant.md, T2)", () {
+    late List<Uri> opened;
+
+    setUp(() {
+      opened = [];
+      WebsiteLinks.opener = (address) async => opened.add(address);
+    });
+
+    Widget atAddress(FakeAuthRepository fake, Future<SchoolAtAddress?> Function() answer) {
+      return ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fake),
+          authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
+          schoolSubdomainProvider.overrideWithValue('beacon'),
+          schoolAtAddressProvider.overrideWith((ref) => answer()),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      );
+    }
+
+    testWidgets("names the school in the heading", (tester) async {
+      await tester.pumpWidget(
+        atAddress(
+          FakeAuthRepository(),
+          () async => const SchoolAtAddress(
+            name: 'Beacon High',
+            subdomain: 'beacon',
+            portalUrl: 'https://beacon.school365ai.com',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign in to Beacon High'), findsOneWidget);
+      expect(find.text('Sign in to School365ai'), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, 'Sign In'), findsOneWidget);
+    });
+
+    testWidgets('an address no school uses says so, with no form', (tester) async {
+      await tester.pumpWidget(
+        atAddress(
+          FakeAuthRepository(),
+          () async => throw const Failure(
+            code: 'SCHOOL_NOT_FOUND',
+            message: 'No school uses beacon.school365ai.com. Check the address.',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('login-unknown-address')), findsOneWidget);
+      expect(find.text('No school at this address'), findsOneWidget);
+      expect(find.text('No school uses beacon.school365ai.com. Check the address.'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('login-go-to-main-site')));
+      await tester.pump();
+      expect(opened.single, WebsiteLinks.mainSite);
+    });
+
+    testWidgets('any other trouble asking keeps the form, with the plain heading', (tester) async {
+      await tester.pumpWidget(atAddress(FakeAuthRepository(), () async => throw Failure.network()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('login-unknown-address')), findsNothing);
+      expect(find.text('Sign in to School365ai'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
+    });
+
+    testWidgets("an account from another school is told where to sign in", (tester) async {
+      final fake = FakeAuthRepository(
+        failLoginWith: const Failure(
+          code: 'WRONG_SCHOOL_ADDRESS',
+          message: 'This account belongs to another school. Sign in at zenith.school365ai.com.',
+          details: {'portal_url': 'https://zenith.school365ai.com'},
+        ),
+      );
+      await tester.pumpWidget(
+        atAddress(
+          fake,
+          () async => const SchoolAtAddress(
+            name: 'Beacon High',
+            subdomain: 'beacon',
+            portalUrl: 'https://beacon.school365ai.com',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'teacher@zenith.test');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'password');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This account belongs to another school. Sign in at zenith.school365ai.com.'), findsOneWidget);
     });
   });
 }

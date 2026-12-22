@@ -24,7 +24,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from . import audit, family, hashing, modules, tokens
+from . import audit, family, hashing, modules, tenancy, tokens
 from .enums import StudentStatus, UserRole, UserStatus
 from .errors import (
     AccountInactive,
@@ -435,7 +435,7 @@ class FamilyAuthService:
         return user, token, secret
 
     @classmethod
-    def login(cls, mobile: str, passcode: str, device_secret: str, user_agent: str | None):
+    def login(cls, mobile: str, passcode: str, device_secret: str, user_agent: str | None, tenant=None):
         """Mobile + passcode, on a phone registered to that number."""
         device = FamilyDevice.objects.filter(secret=family.device_digest(device_secret), revoked_at__isnull=True).first()
         credential = (
@@ -466,6 +466,7 @@ class FamilyAuthService:
             raise AccountInactive()
 
         assert_family_app_on(user.school_id)
+        tenancy.assert_belongs(user, tenant)
 
         now = timezone.now()
         FamilyCredential.objects.filter(pk=credential.pk).update(failed_attempts=0, updated_at=now)

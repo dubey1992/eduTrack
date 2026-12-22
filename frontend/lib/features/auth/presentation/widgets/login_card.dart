@@ -27,6 +27,7 @@ class LoginCard extends StatelessWidget {
     this.trustedComputer,
     this.onTrustedComputerChanged,
     this.onAttendantSignIn,
+    this.schoolName,
   });
 
   final GlobalKey<FormState> formKey;
@@ -49,6 +50,10 @@ class LoginCard extends StatelessWidget {
   /// above refuses an attendant, so they need a way to theirs from here.
   final VoidCallback? onAttendantSignIn;
 
+  /// The school whose own address this is (docs/multi-tenant.md, T2), named
+  /// in the heading; null at the main address.
+  final String? schoolName;
+
   @override
   Widget build(BuildContext context) {
     // Every colour on this card comes from the public palette for the
@@ -70,7 +75,7 @@ class LoginCard extends StatelessWidget {
             children: [
               // Says what this is and which account it wants, rather than
               // welcoming someone back on their first day (2026-11-06).
-              Text('Sign in to School365ai', style: palette.heading(28)),
+              Text('Sign in to ${schoolName ?? 'School365ai'}', style: palette.heading(28)),
               const SizedBox(height: 6),
               Text(
                 'Use the email and password your school set up for you.',

@@ -177,7 +177,9 @@ def login(request) -> Response:
     form.is_valid(raise_exception=True)
     data = form.validated_data
 
-    user, token = FamilyAuthService.login(data["mobile"], data["passcode"], data["device_secret"], user_agent(request))
+    user, token = FamilyAuthService.login(
+        data["mobile"], data["passcode"], data["device_secret"], user_agent(request), tenant=getattr(request, "tenant", None)
+    )
 
     return Response({"token": token, "me": family_me_resource(user, FamilyAuthService.children_of(user))})
 

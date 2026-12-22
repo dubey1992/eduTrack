@@ -12,6 +12,8 @@ live server must never mean anyway. Then, and only then, the development
 default.
 """
 
+import re
+
 DEVELOPMENT = "http://127.0.0.1:5000,http://localhost:5000"
 
 
@@ -22,3 +24,17 @@ def allowed_origins(environ) -> list[str]:
             return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
     return DEVELOPMENT.split(",")
+
+
+def tenant_origin_patterns(base_domain: str, debug: bool) -> list[str]:
+    """Every school's own address (docs/multi-tenant.md, T2): HTTPS on one
+    label under the base domain. While developing, `http://abc.localhost:5000`
+    too - browsers send *.localhost to this machine, which is how a school's
+    address is tried out without DNS."""
+    label = r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
+    patterns = [rf"^https://{label}\.{re.escape(base_domain)}$"]
+
+    if debug:
+        patterns.append(rf"^http://{label}\.localhost(?::\d+)?$")
+
+    return patterns

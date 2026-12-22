@@ -23,6 +23,9 @@ void main() {
     //   marketingContentProvider    the public homepage's words
     //   mapPinIconsProvider         three drawn pins, identical for all,
     //                               and expensive to raster again
+    //   schoolAtAddressProvider     the school whose address the page was
+    //                               opened at - the same for whoever signs
+    //                               in there (docs/multi-tenant.md, T2)
     // The Family app's session is its own, not the staff sign-in's: it is
     // reset by FamilySessionNotifier's own sign-out.
     //   offlineRecordsProvider      listens to the session and empties
@@ -35,6 +38,7 @@ void main() {
       'timezoneListProvider',
       'marketingContentProvider',
       'mapPinIconsProvider',
+      'schoolAtAddressProvider',
       'familySessionProvider',
       'selectedChildIndexProvider',
       'familyOfflineProvider',

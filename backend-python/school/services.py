@@ -40,6 +40,7 @@ from . import (
     sms,
     student_photos,
     subdomains,
+    tenancy,
     syllabus_scope,
     tokens,
     whatsapp,
@@ -193,7 +194,7 @@ class AuthService:
     MODULE = "auth"
 
     @classmethod
-    def login(cls, email: str, password: str, device: str | None = None) -> tuple[User, str]:
+    def login(cls, email: str, password: str, device: str | None = None, tenant: School | None = None) -> tuple[User, str]:
         """Checks credentials and issues a token.
 
         The same 401 for an address nobody has and for the wrong password: the
@@ -240,6 +241,10 @@ class AuthService:
 
         if UserRole.is_crew(user.role):
             raise UsePasscodeSignIn()
+
+        # At a school's own address, only its accounts (docs/multi-tenant.md,
+        # T2) - checked only now the password is known to be right.
+        tenancy.assert_belongs(user, tenant)
 
         User.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
         token = tokens.issue(user, device)
@@ -7438,7 +7443,7 @@ class AttendantService:
         return user, token, secret
 
     @classmethod
-    def login(cls, mobile: str, passcode: str, device_secret: str, user_agent: str | None):
+    def login(cls, mobile: str, passcode: str, device_secret: str, user_agent: str | None, tenant: School | None = None):
         credential = cls.credential_for_mobile(mobile)
         device = (
             AttendantDevice.objects.filter(secret=attendants.device_digest(device_secret), revoked_at__isnull=True).first()
@@ -7466,6 +7471,8 @@ class AttendantService:
 
         if not user.is_active():
             raise AccountInactive()
+
+        tenancy.assert_belongs(user, tenant)
 
         now = timezone.now()
         AttendantCredential.objects.filter(pk=credential.pk).update(failed_attempts=0, updated_at=now)

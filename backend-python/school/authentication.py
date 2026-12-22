@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 
-from . import audit, tokens
+from . import audit, tenancy, tokens
 from .enums import UserRole, UserStatus
 from .models import User
 
@@ -107,6 +107,11 @@ class SanctumTokenAuthentication(BaseAuthentication):
             from .errors import AgentPortalOnly
 
             raise AgentPortalOnly()
+
+        # At a school's own address only that school's accounts - or its
+        # branches' - are let in (docs/multi-tenant.md, T2). The token is
+        # known to be good here, so the refusal can say where to go.
+        tenancy.assert_belongs(user, getattr(request, "tenant", None))
 
         tokens.touch(token)
         audit.set_actor(user)

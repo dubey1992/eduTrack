@@ -19,7 +19,9 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import dotenv_values, load_dotenv
 
-from config.cors import allowed_origins
+from corsheaders.defaults import default_headers as default_cors_headers
+
+from config.cors import allowed_origins, tenant_origin_patterns
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -125,6 +127,9 @@ MIDDLEWARE = [
     # and the browser reports it as a CORS failure rather than a redirect.
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # Which school's address a request is made at (docs/multi-tenant.md, T2).
+    # Below CORS, so an unknown address's 404 still reaches the browser.
+    "school.tenancy.TenantMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # The API serves JSON, CSV and PDF, never a page: a policy that allows
     # nothing costs nothing and stops a response being framed or scripted.
@@ -298,6 +303,9 @@ DEFAULT_FROM_EMAIL = os.environ.get("MAIL_FROM_ADDRESS", "hello@example.com")
 
 # Each school's own address is <subdomain>.<this> (docs/multi-tenant.md, T1).
 TENANT_BASE_DOMAIN = os.environ.get("TENANT_BASE_DOMAIN", "school365ai.com")
+# ...and the web app there calls the API, saying which school it is at.
+CORS_ALLOWED_ORIGIN_REGEXES = tenant_origin_patterns(TENANT_BASE_DOMAIN, DEBUG)
+CORS_ALLOW_HEADERS = (*default_cors_headers, "x-school-subdomain")
 
 # Printed to the console while developing, as Laravel's `log` mailer writes to
 # its log - and real SMTP otherwise. The console copy of a reset email carries

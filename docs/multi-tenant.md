@@ -1,6 +1,6 @@
 # Multi-tenant: a subdomain and a database per school
 
-Status: **T1 built 2026-12-22** (not deployed); T2-T7 not started. Asked for 2026-12-22. D1-D4 decided
+Status: **T1 + T2 built 2026-12-22** (not deployed); T3-T7 not started. Asked for 2026-12-22. D1-D4 decided
 2026-12-22 (below). **Target host changed 2026-12-22: production moves from
 cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
 
@@ -180,3 +180,45 @@ T1-T4 and T7 are needed whichever way D1 goes.
   shows where its address is instead), and "School address" on the school's
   page.
 - Not yet: nothing answers on `abc.school365ai.com` - that is T2.
+
+## T2 as built (2026-12-22)
+
+- `school/tenancy.py` `TenantMiddleware` (after CommonMiddleware) sets
+  `request.tenant`. The school comes from the host's one label under
+  `TENANT_BASE_DOMAIN` (`abc.school365ai.com`); when the host is the main
+  address or a reserved label (`api.`, `www.` ...) the `X-School-Subdomain`
+  header, sent by the web app, is used instead. A reserved label in either
+  place means "no school". Only standalone schools and group parents have
+  addresses, so a tenant is never a branch.
+- A label no school uses: every request answers 404 `SCHOOL_NOT_FOUND`
+  ("No school uses x.school365ai.com. Check the address.").
+- The tenant only narrows, never widens: `SchoolScope` is unchanged. An account
+  belongs at an address when its school is the tenant or one of the tenant's
+  branches. Super Admin and agents belong only at the main address.
+- Refused with 403 `WRONG_SCHOOL_ADDRESS`, `details.portal_url` = the
+  account's own address (or none, for the main address):
+  - sign-in by email (`AuthService.login`), bus-crew passcode
+    (`AttendantService.login`) and Family (`FamilyAuthService.login`); checked
+    only after the password is right, so it says nothing about which emails
+    exist;
+  - every token-authenticated request (`SanctumTokenAuthentication`), so a
+    token from one school cannot be used at another school's address.
+- `GET /api/v1/tenant` (public): `{"school": null}` at the main address, or
+  `{"school": {name, subdomain, portal_url}}`.
+- CORS: `https://<label>.<base>` is allowed by `config/cors.py`
+  `tenant_origin_patterns` (plus `http://<label>.localhost:<port>` with
+  DJANGO_DEBUG), and `x-school-subdomain` is an allowed header.
+- Flutter: `subdomainOfHost` / `schoolSubdomainProvider` (web only) and the
+  `X-School-Subdomain` header on every call. The login page says "Sign in to
+  <school>"; at an unknown address it shows "No school at this address" with a
+  link to the main site; a wrong-school refusal shows the server's message.
+  The phone apps send no header and are unchanged (their school code is T7).
+- Tests: `test_tenancy_api.py` (34: hosts, origins, which school, sign-in for
+  staff, crew and Family, every request, CORS); Flutter
+  `school_address_test`, `school_at_address_test`, login screen tests.
+- Try it locally: build with `--dart-define=TENANT_BASE_DOMAIN=localhost`, run
+  the API with `TENANT_BASE_DOMAIN=localhost DJANGO_DEBUG=true`, open
+  `http://<subdomain>.localhost:5000`.
+- Needed on AWS before it works live: wildcard DNS `*.school365ai.com` and a
+  wildcard certificate (D8), and `TENANT_BASE_DOMAIN` set. Until then nothing
+  changes for the live site: no school address is ever reached.

@@ -11,6 +11,8 @@ import '../../../core/errors/failure.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/widgets/responsive.dart';
 import '../application/auth_notifier.dart';
+import '../data/school_at_address_repository.dart';
+import 'widgets/auth_card.dart';
 import 'widgets/auth_palette.dart';
 import 'widgets/brand_panel.dart';
 import 'widgets/login_card.dart';
@@ -121,21 +123,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final attendantSignIn = widget.offersAttendantSignIn ? () => context.go('/attendant-login') : null;
 
-    final loginCard = LoginCard(
-      formKey: _formKey,
-      emailController: _emailController,
-      passwordController: _passwordController,
-      obscurePassword: _obscurePassword,
-      onToggleObscurePassword: () => setState(() => _obscurePassword = !_obscurePassword),
-      rememberMe: _rememberMe,
-      onRememberMeChanged: (value) => setState(() => _rememberMe = value),
-      trustedComputer: ref.watch(offlineWorkProvider) ? _trustedComputer : null,
-      onTrustedComputerChanged: (value) => setState(() => _trustedComputer = value),
-      isSubmitting: _isSubmitting,
-      onSubmit: _submit,
-      onForgotPassword: () => context.push('/forgot-password'),
-      onAttendantSignIn: attendantSignIn,
-    );
+    // At a school's own address the form says whose it is; at an address no
+    // school uses there is nothing to sign in to (docs/multi-tenant.md, T2).
+    // Any other trouble asking is not a reason to hide the form - the
+    // server still checks the address on sign-in.
+    final schoolAtAddress = ref.watch(schoolAtAddressProvider);
+    final addressError = schoolAtAddress.error;
+    final unknownAddress = addressError is Failure && addressError.code == 'SCHOOL_NOT_FOUND' ? addressError : null;
+
+    final loginCard = unknownAddress != null
+        ? _UnknownAddressCard(message: unknownAddress.message)
+        : LoginCard(
+            formKey: _formKey,
+            emailController: _emailController,
+            passwordController: _passwordController,
+            obscurePassword: _obscurePassword,
+            onToggleObscurePassword: () => setState(() => _obscurePassword = !_obscurePassword),
+            rememberMe: _rememberMe,
+            onRememberMeChanged: (value) => setState(() => _rememberMe = value),
+            trustedComputer: ref.watch(offlineWorkProvider) ? _trustedComputer : null,
+            onTrustedComputerChanged: (value) => setState(() => _trustedComputer = value),
+            isSubmitting: _isSubmitting,
+            onSubmit: _submit,
+            onForgotPassword: () => context.push('/forgot-password'),
+            onAttendantSignIn: attendantSignIn,
+            schoolName: schoolAtAddress.value?.name,
+          );
 
     final palette = AuthPalette.of(context);
 
@@ -213,6 +226,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// In place of the form at an address no school uses.
+class _UnknownAddressCard extends StatelessWidget {
+  const _UnknownAddressCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AuthPalette.of(context);
+
+    return AuthCard(
+      key: const Key('login-unknown-address'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('No school at this address', style: palette.heading(28)),
+          const SizedBox(height: 6),
+          Text(message, style: TextStyle(fontSize: 14, height: 1.4, color: palette.muted)),
+          const SizedBox(height: 24),
+          ElevatedButton(
+            key: const Key('login-go-to-main-site'),
+            onPressed: () => WebsiteLinks.open(WebsiteLinks.mainSite),
+            child: const Text('Go to School365ai'),
+          ),
+        ],
       ),
     );
   }

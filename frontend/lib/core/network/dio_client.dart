@@ -11,6 +11,7 @@ import 'connection_status.dart';
 import 'offline_copies.dart';
 import 'maintenance_notifier.dart';
 import 'retry_interceptor.dart';
+import 'school_address.dart';
 import 'session_ended_notifier.dart';
 
 final authTokenStorageProvider = Provider<AuthTokenStorage>((ref) => AuthTokenStorage());
@@ -20,11 +21,12 @@ final authTokenStorageProvider = Provider<AuthTokenStorage>((ref) => AuthTokenSt
 /// never need to parse raw DioException/response bodies themselves.
 final dioClientProvider = Provider<Dio>((ref) {
   final tokenStorage = ref.watch(authTokenStorageProvider);
+  final schoolSubdomain = ref.watch(schoolSubdomainProvider);
 
   final dio = Dio(
     BaseOptions(
       baseUrl: Env.apiBaseUrl,
-      headers: {'Accept': 'application/json'},
+      headers: {'Accept': 'application/json', schoolSubdomainHeader: ?schoolSubdomain},
       connectTimeout: const Duration(seconds: 15),
       // Long enough for the heaviest screens - six months of trends, a big
       // report - on a busy shared host; a timeout still says so plainly.

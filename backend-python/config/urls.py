@@ -64,6 +64,7 @@ from school.views import (
     reports,
     examinations,
     schools,
+    tenant,
     staff,
     staff_attendance,
     student_photo_imports,
@@ -225,6 +226,8 @@ urlpatterns = [
     path("api/v1/gallery-photos/<int:photo_id>", gallery.photo_detail),
     path("api/v1/attendance", attendance.collection),
     # -- auth --------------------------------------------------------------
+    # Which school this address is (docs/multi-tenant.md, T2).
+    path("api/v1/tenant", tenant.current),
     path("api/v1/auth/login", auth.login),
     path("api/v1/auth/logout", auth.logout),
     path("api/v1/auth/change-password", auth.change_password),

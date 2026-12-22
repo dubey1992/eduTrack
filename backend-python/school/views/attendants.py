@@ -64,7 +64,9 @@ def login(request) -> Response:
     form.is_valid(raise_exception=True)
     data = form.validated_data
 
-    user, token = AttendantService.login(data["mobile"], data["passcode"], data["device_secret"], user_agent(request))
+    user, token = AttendantService.login(
+        data["mobile"], data["passcode"], data["device_secret"], user_agent(request), tenant=getattr(request, "tenant", None)
+    )
 
     return Response({"token": token, "user": user_resource(user, viewer=user)})
 

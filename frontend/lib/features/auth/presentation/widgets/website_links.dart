@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/config/env.dart';
+
 /// The ways off the sign-in page to the public website (asked for
 /// 2026-11-06): the logo goes home, a new school can book a demo, and
 /// anyone stuck can message School365ai on WhatsApp.
@@ -17,6 +19,10 @@ class WebsiteLinks {
   static const supportPhone = '+91-9205313831';
 
   static Uri get home => Uri.base.resolve('/');
+
+  /// School365ai's own address, for a page opened at a school's address
+  /// that no school uses - its "home" would be the same dead end.
+  static Uri get mainSite => Uri.https(Env.tenantBaseDomain, '/');
 
   /// The website's homepage with its demo form open.
   static Uri get bookDemo => Uri.base.resolve('/#request-a-demo');

@@ -476,6 +476,25 @@ class FamilyAppOnly(ApiError):
         super().__init__("This account is for the School365ai Family app only.")
 
 
+class WrongSchoolAddress(ApiError):
+    """A real account used at another school's address (docs/multi-tenant.md,
+    T2). Raised only once the credentials or token are known to be good, so
+    it names the account's own address: telling its rightful holder where to
+    go reveals nothing to anyone else."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    error_code = "WRONG_SCHOOL_ADDRESS"
+
+    def __init__(self, home: str | None) -> None:
+        where = home.removeprefix("https://") if home else None
+        message = (
+            f"This account belongs to another school. Sign in at {where}."
+            if where
+            else "This account is not for this school's address. Sign in at the main School365AI address."
+        )
+        super().__init__(message, details={"portal_url": home})
+
+
 class NotAFamilyAccount(ApiError):
     """Somebody other than a parent or student calling the Family app's API."""
 
@@ -1147,3 +1166,4 @@ class PayoutNotAllowed(ApiError):
 
     status_code = status.HTTP_409_CONFLICT
     error_code = "PAYOUT_NOT_ALLOWED"
+

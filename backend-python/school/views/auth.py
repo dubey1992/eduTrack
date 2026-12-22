@@ -41,6 +41,7 @@ def login(request) -> Response:
         form.validated_data["email"],
         form.validated_data["password"],
         device=request.META.get("HTTP_USER_AGENT"),
+        tenant=getattr(request, "tenant", None),
     )
 
     return Response({"user": user_resource(user, viewer=user), "token": token})
