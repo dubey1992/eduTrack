@@ -124,6 +124,12 @@ class SchoolPolicy:
         return actor.role == UserRole.SUPER_ADMIN
 
     @staticmethod
+    def review_signups(actor: User) -> bool:
+        """Website sign-ups (docs/multi-tenant.md): approving one creates a
+        school, so it is the platform's alone."""
+        return actor.role == UserRole.SUPER_ADMIN
+
+    @staticmethod
     def provisioning(actor: User, school=None) -> bool:
         """A school's set-up steps (docs/multi-tenant.md, T3): the platform's
         business, not the school's - its admins never see them."""

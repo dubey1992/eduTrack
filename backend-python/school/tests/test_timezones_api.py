@@ -151,5 +151,8 @@ class WhoMayRead(TimezoneTest):
 
                 self.assertEqual(200, client.get("/api/v1/timezones").status_code)
 
-    def test_a_signed_out_caller_gets_401(self):
-        self.assertEqual(401, APIClient().get("/api/v1/timezones").status_code)
+    def test_a_signed_out_caller_may_read_it_too(self):
+        # Public since the website sign-up asks a school's zone before it has
+        # an account (docs/multi-tenant.md): the same fixed list for everybody,
+        # nothing about any school.
+        self.assertEqual(200, APIClient().get("/api/v1/timezones").status_code)

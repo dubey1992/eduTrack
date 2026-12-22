@@ -238,6 +238,16 @@ class AppNav {
         pageTitle: 'Demo Requests',
         pageSubtitle: 'Schools that have asked for a demo',
       ),
+      NavItem(
+        path: '/signups',
+        label: 'Sign-ups',
+        icon: Icons.how_to_reg_outlined,
+        // Schools that signed themselves up on the website; approving one
+        // creates it (docs/multi-tenant.md, "Website sign-up").
+        allowedRoles: {UserRole.superAdmin},
+        pageTitle: 'Sign-ups',
+        pageSubtitle: 'Schools that signed up for a free trial on the website',
+      ),
     ],
   );
 

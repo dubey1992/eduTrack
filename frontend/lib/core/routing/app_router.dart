@@ -97,6 +97,10 @@ import '../../features/offline_records/presentation/offline_records_views.dart';
 import '../../features/ptm/presentation/ptm_meetings_screen.dart';
 import '../../features/ptm/presentation/ptm_slots_screen.dart';
 import '../widgets/app_shell.dart';
+import '../../features/signups/application/signups_notifier.dart';
+import '../../features/signups/presentation/signup_screen.dart';
+import '../../features/signups/presentation/signup_verify_screen.dart';
+import '../../features/signups/presentation/signups_screen.dart';
 import '../widgets/splash_screen.dart';
 import 'app_nav.dart';
 
@@ -118,6 +122,9 @@ const _publicPaths = {
   '/attendant-login',
   '/forgot-password',
   '/reset-password',
+  // A school signing itself up (docs/multi-tenant.md, "Website sign-up").
+  '/signup',
+  '/signup/verify',
 };
 
 /// A website page the Super Admin wrote (docs/site-pages.md). Whether that
@@ -210,6 +217,9 @@ const appRoutePaths = {
   '/users',
   '/schools',
   '/early-access',
+  '/signups',
+  '/signup',
+  '/signup/verify',
   '/demo-requests',
   '/payments',
   '/academic-years',
@@ -329,6 +339,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       // in or out - the API being down does not care which.
       GoRoute(path: '/maintenance', builder: (context, state) => const MaintenanceScreen()),
       GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordScreen()),
+      GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
+      GoRoute(
+        path: '/signup/verify',
+        // The emailed link's token, held in memory and taken out of the
+        // address, the same as the set-password code below.
+        redirect: (context, state) {
+          final token = state.uri.queryParameters['token'];
+          if (token == null || token.isEmpty) return null;
+
+          ref.read(signupTokenProvider.notifier).hold(token);
+          return '/signup/verify';
+        },
+        builder: (context, state) => SignupVerifyScreen(token: ref.read(signupTokenProvider) ?? ''),
+      ),
       GoRoute(
         path: '/reset-password',
         // The link carries a one-time code. Kept in memory and taken out of
@@ -367,6 +391,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(path: '/early-access', builder: (context, state) => const EarlyAccessScreen()),
+          GoRoute(path: '/signups', builder: (context, state) => const SignupsScreen()),
           GoRoute(path: '/demo-requests', builder: (context, state) => const DemoRequestScreen()),
           GoRoute(path: '/payments', builder: (context, state) => const PaymentListScreen()),
           GoRoute(path: '/academic-years', builder: (context, state) => const AcademicYearListScreen()),

@@ -54,6 +54,8 @@ SECRET_KEYS = {
     # read back through the API either, so the trail should not be the one
     # place it can be found.
     "push_key",
+    # A website sign-up's link, as its SHA-256 (docs/multi-tenant.md).
+    "token_digest",
 }
 
 # The request being served and whoever it was authenticated as. Context

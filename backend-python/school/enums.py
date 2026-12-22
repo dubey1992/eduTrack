@@ -111,6 +111,17 @@ class ProvisioningStatus(models.TextChoices):
     FAILED = "failed", "Failed"
 
 
+class SignupStatus(models.TextChoices):
+    """A website sign-up (docs/multi-tenant.md, "Website sign-up"): the email
+    is checked first, then a Super Admin approves or rejects it. Approving it
+    creates the school."""
+
+    EMAIL_UNVERIFIED = "email_unverified", "Email not confirmed"
+    AWAITING_APPROVAL = "awaiting_approval", "Awaiting approval"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
 class AgentCommissionKind(models.TextChoices):
     EARNED = "earned", "Earned"
     REVERSAL = "reversal", "Reversed"

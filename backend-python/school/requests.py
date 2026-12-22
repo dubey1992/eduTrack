@@ -3606,6 +3606,50 @@ class ReviewEarlyAccessRequest(PartialForm):
         return value
 
 
+class StoreSignupRequest(serializers.Serializer):
+    """The website's sign-up form (docs/multi-tenant.md, "Website sign-up"):
+    what the school will be created with if a Super Admin approves it. No
+    password - the emailed link sets it."""
+
+    school_name = LaravelCharField("school_name", max_length=150)
+    first_name = LaravelCharField("first_name", max_length=100)
+    last_name = LaravelCharField("last_name", max_length=100)
+    email = EmailField("email", max_length=255)
+    phone = MobileField("phone", required=True, allow_null=False)
+    address = LaravelCharField("address", max_length=255)
+    city = LaravelCharField("city", max_length=100)
+    state = LaravelCharField("state", max_length=100)
+    postal_code = LaravelCharField("postal_code", max_length=20)
+    country = LaravelCharField("country", max_length=100)
+    currency_code = LaravelCharField("currency_code", max_length=3)
+    timezone = TimezoneField("timezone", max_length=64)
+
+    def __init__(self, *args, **kwargs) -> None:
+        if "data" in kwargs:
+            kwargs["data"] = normalise(kwargs["data"])
+
+        super().__init__(*args, **kwargs)
+
+    def validate_email(self, value: str) -> str:
+        return value.strip().lower()
+
+    def validate_currency_code(self, value: str) -> str:
+        # The same rule as a school's: fixed at creation, so never guessed.
+        if not CURRENCY_PATTERN.match(value):
+            raise serializers.ValidationError(bad_format("currency_code"))
+
+        return value
+
+
+class VerifySignupRequest(serializers.Serializer):
+    token = LaravelCharField("token", max_length=255)
+    password = PasswordField("password")
+
+
+class RejectSignupRequest(serializers.Serializer):
+    reason = optional_text("reason", 500)
+
+
 class StoreDemoRequest(serializers.Serializer):
     """The marketing page's demo form (decided 2026-10-29): who is asking,
     and the day and part of the day they would like."""

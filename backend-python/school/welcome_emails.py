@@ -54,7 +54,7 @@ def school_admin(
     else:
         action, url = "Sign in", sign_in
         way_in = (
-            "Sign in with this email address and the password you were given. "
+            "Sign in with this email address and your password. "
             "You can change it any time from My Profile."
         )
 
@@ -135,6 +135,46 @@ def school_note(
         f"{html.escape(help_url())}</a><br>"
         f"Questions? Write to <a href=\"mailto:{html.escape(support_email())}\" style=\"color:{BLUE}\">"
         f"{html.escape(support_email())}</a>.</p>"
+        f"<p>Regards,<br>{html.escape(name)}</p>",
+    )
+
+    return subject, text, body
+
+
+def signup_link(*, first_name: str, school_name: str, link: str, hours: int, year: int) -> tuple[str, str, str]:
+    """The website sign-up's one email (docs/multi-tenant.md, "Website
+    sign-up"): confirm the address and choose a password. Nothing is created
+    until a Super Admin approves the school after that."""
+    name = settings.APP_NAME
+    subject = f"Confirm your email to start {school_name} on {name}"
+    opening = f"Thank you for signing {school_name} up for a free trial of {name}."
+    step = (
+        "Confirm this is your email address and choose the password you will sign in with. "
+        f"The link works for {hours} hours."
+    )
+    after = "Then a member of our team checks the sign-up and switches your school on. We will email you when it is ready."
+    ignore = "If you did not sign up, ignore this email: nothing is created without the link."
+
+    text = (
+        f"{name}\n\n"
+        f"Hello {first_name},\n\n"
+        f"{opening}\n\n"
+        f"{step}\n{link}\n\n"
+        f"{after}\n\n"
+        f"{ignore}\n\n"
+        f"Regards,\n{name}\n\n"
+        f"{footer_text(year)}"
+    )
+    action = "Confirm and choose a password"
+    body = layout(
+        year,
+        f"<p>Hello {html.escape(first_name)},</p>"
+        f"<p>{html.escape(opening)}</p>"
+        f"<p>{html.escape(step)}</p>"
+        f"{button(action, link)}"
+        f"<p>{html.escape(after)}</p>"
+        f"<p style=\"color:#6b7280\">{html.escape(ignore)}</p>"
+        f"{fallback(action, link)}"
         f"<p>Regards,<br>{html.escape(name)}</p>",
     )
 

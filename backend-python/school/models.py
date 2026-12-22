@@ -1581,6 +1581,54 @@ class SchoolProvisioningStep(models.Model):
         ]
 
 
+class SchoolSignup(models.Model):
+    """A school signing itself up on the website (docs/multi-tenant.md,
+    "Website sign-up", decided 2026-12-22).
+
+    The form makes a row; the emailed link proves the address and sets the
+    password; a Super Admin then approves it - which creates the school as In
+    Trial for 30 days, with this person as its School Admin - or rejects it.
+    Nothing here is trusted until the email is confirmed.
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    school_name = models.CharField(max_length=150)
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    email = models.CharField(max_length=255)
+    phone = models.CharField(max_length=30)
+    address = models.CharField(max_length=255)
+    city = models.CharField(max_length=100)
+    state = models.CharField(max_length=100)
+    postal_code = models.CharField(max_length=20)
+    country = models.CharField(max_length=100)
+    currency_code = models.CharField(max_length=3)
+    timezone = models.CharField(max_length=64)
+    status = models.CharField(max_length=30)
+    # SHA-256 of the emailed link's token; the token itself is never stored.
+    # Cleared once used, so a link works once.
+    token_digest = models.CharField(max_length=64, unique=True, blank=True, null=True)
+    token_expires_at = UtcDateTimeField(blank=True, null=True)
+    # The password chosen through the link, already hashed; becomes the School
+    # Admin's on approval.
+    password = models.CharField(max_length=255, blank=True, null=True)
+    verified_at = UtcDateTimeField(blank=True, null=True)
+    school = models.ForeignKey('School', models.SET_NULL, blank=True, null=True)
+    reviewed_by = models.ForeignKey('User', models.SET_NULL, db_column='reviewed_by', blank=True, null=True)
+    reviewed_at = UtcDateTimeField(blank=True, null=True)
+    rejection_reason = models.CharField(max_length=500, blank=True, null=True)
+    ip = models.CharField(max_length=45, blank=True, null=True)
+    created_at = UtcDateTimeField(blank=True, null=True)
+    updated_at = UtcDateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'school_signups'
+        indexes = [
+            models.Index(fields=['status', 'created_at'], name='school_signups_status_index'),
+            models.Index(fields=['email'], name='school_signups_email_index'),
+        ]
+
+
 class PersonalAccessToken(models.Model):
     """The one framework table this backend describes.
 

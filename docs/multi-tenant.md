@@ -1,6 +1,6 @@
 # Multi-tenant: a subdomain and a database per school
 
-Status: **T1 + T2 + T3 built 2026-12-22** (not deployed); T4-T7 not started. Asked for 2026-12-22. D1-D4 decided
+Status: **T1 + T2 + T3 + website sign-up built 2026-12-22** (not deployed); T4-T7 not started. Asked for 2026-12-22. D1-D4 decided
 2026-12-22 (below). **Target host changed 2026-12-22: production moves from
 cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
 
@@ -265,3 +265,52 @@ T1-T4 and T7 are needed whichever way D1 goes.
 - Website sign-up creating an In Trial school (D3) is the next slice, on top
   of this: it calls the same `SchoolService.create`, so its school is set up
   by the same steps.
+
+## Website sign-up (built 2026-12-22)
+
+Decided by the owner 2026-12-22: a **30-day** trial; the emailed link both
+confirms the address and **sets the password**; the early-access request
+form **stays** beside it; and **a Super Admin approves** each sign-up before
+the school is created (overriding D3's "straight away").
+
+- Table `school_signups` (migration `0006`): the school's details as typed
+  (name, contact first/last name, email, phone, address, city, state, postal
+  code, country, currency, timezone), `status` (email_unverified ->
+  awaiting_approval -> approved | rejected), `token_digest` (SHA-256 of the
+  link's token, unique, cleared once used) + `token_expires_at`, `password`
+  (hash of the chosen password, dropped on approval or rejection),
+  `verified_at`, `school_id`, `reviewed_by`, `reviewed_at`,
+  `rejection_reason`, `ip`.
+- `POST /api/v1/signup` (public; 5/min and 20/hour per IP): validates the
+  form, and answers 202 "Check your email..." **whatever happened** - an
+  address that already signs in or is a school's own gets the same answer and
+  no email, so the form never reveals who has an account. Asking again before
+  using the link keeps one row with the latest answers and a new link (the old
+  one stops working); a sign-up already awaiting approval is left alone.
+- The email (`welcome_emails.signup_link`) is sent from the queue; the token
+  is made when the job runs (never in a queue row) and the link is
+  `FRONTEND_URL/#/signup/verify?token=...`, valid 24 hours, once.
+- `GET /api/v1/signup/verify?token=` -> `{school_name, first_name, email}`;
+  `POST` `{token, password}` (the usual password rules) -> awaiting approval.
+  A used, expired or made-up link is 410 `SIGNUP_LINK_INVALID`.
+- Super Admin only: `GET /api/v1/signups` (paginated; `status`, `search`;
+  without a status, every confirmed one), `GET /api/v1/signups/{id}`,
+  `POST .../approve`, `POST .../reject` `{reason?}`. Approving calls
+  `SchoolService.create`: the school is **In Trial**, `trial_ends_on` = today
+  in the school's zone + 30, its address made from the name, and the person is
+  its School Admin signing in with **the password they chose**; the usual
+  welcome emails go and the T3 set-up steps run. 409 `SIGNUP_NOT_AWAITING`,
+  409 `SIGNUP_EMAIL_TAKEN` (the address got an account meanwhile - nothing is
+  created). Rejecting creates nothing and **emails nobody**. Every step is
+  audited (`signup.email_confirmed`, `signup.approved`, `signup.rejected`).
+- `GET /api/v1/timezones` is now public: the form needs it and it is the same
+  fixed list for everybody.
+- Flutter: `/signup` (the form, then "Check your email") and `/signup/verify`
+  (choose a password; the token is taken out of the address), both public;
+  "New school? Start a free trial" on the sign-in page; a **Sign-ups** screen
+  for the Super Admin (opens on Awaiting approval; Review -> Approve, with a
+  confirmation, or Reject with an optional reason).
+- Not done: no link from the public website pages yet (the marketing HTML is
+  built separately; adding a button there touches SEO, so it waits for the
+  owner); no email to the person on rejection; no Super Admin notice when a
+  sign-up arrives beyond the list.

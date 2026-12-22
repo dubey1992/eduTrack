@@ -64,6 +64,7 @@ from school.views import (
     reports,
     examinations,
     schools,
+    signups,
     tenant,
     staff,
     staff_attendance,
@@ -516,6 +517,13 @@ urlpatterns = [
     path("api/v1/site-pages/<str:slug>/publish", site_pages.publish),
     path("api/v1/site-pages/<str:slug>/cover", site_pages.cover),
     path("api/v1/site-pages/<str:slug>", site_pages.detail),
+    # A school signing itself up (docs/multi-tenant.md, "Website sign-up").
+    path("api/v1/signup", signups.store),
+    path("api/v1/signup/verify", signups.verify),
+    path("api/v1/signups", signups.index),
+    path("api/v1/signups/<int:signup_id>", signups.detail),
+    path("api/v1/signups/<int:signup_id>/approve", signups.approve),
+    path("api/v1/signups/<int:signup_id>/reject", signups.reject),
     path("api/v1/early-access", early_access.collection),
     path("api/v1/early-access/<int:request_id>", early_access.detail),
     # "Request a Demo" on the marketing page (decided 2026-10-29).

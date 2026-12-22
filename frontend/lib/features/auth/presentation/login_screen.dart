@@ -331,10 +331,16 @@ class _HelpLinks extends StatelessWidget {
       spacing: 12,
       children: [
         TextButton(
+          key: const Key('login-start-trial'),
+          style: style,
+          onPressed: () => context.go('/signup'),
+          child: const Text('New school? Start a free trial'),
+        ),
+        TextButton(
           key: const Key('login-book-demo'),
           style: style,
           onPressed: () => WebsiteLinks.open(WebsiteLinks.bookDemo),
-          child: const Text('New school? Book a free demo'),
+          child: const Text('Book a free demo'),
         ),
         TextButton.icon(
           key: const Key('login-whatsapp-help'),

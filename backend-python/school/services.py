@@ -6043,15 +6043,17 @@ class UserService:
         # else gets the password the office typed or, when it typed none, the
         # same kind of random one plus an email with a link to set their own
         # - so a password need never pass through the office at all.
-        chosen = bool(data.get("password"))
-        password = data["password"] if chosen else secrets.token_urlsafe(32)
+        chosen = bool(data.get("password") or data.get("password_hash"))
+        password = data["password"] if data.get("password") else secrets.token_urlsafe(32)
 
         user = User.objects.create(
             first_name=data["first_name"],
             last_name=data["last_name"],
             email=data["email"],
             mobile=data.get("mobile"),
-            password=hashing.make(password),
+            # A website sign-up chose theirs before the account existed, and
+            # only its hash was kept (docs/multi-tenant.md, "Website sign-up").
+            password=data.get("password_hash") or hashing.make(password),
             role=data["role"],
             school_id=school_id,
             is_sub_admin=is_sub_admin,

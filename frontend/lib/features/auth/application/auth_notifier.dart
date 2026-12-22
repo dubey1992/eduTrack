@@ -35,6 +35,7 @@ import '../../communication/application/message_page_notifier.dart';
 import '../../dashboard/application/dashboard_notifier.dart';
 import '../../departments/application/department_list_notifier.dart';
 import '../../demo_requests/application/demo_request_notifier.dart';
+import '../../signups/application/signups_notifier.dart';
 import '../../early_access/application/early_access_notifier.dart';
 import '../../holidays/application/holiday_page_notifier.dart';
 import '../../payments/application/payment_list_notifier.dart';
@@ -203,6 +204,7 @@ class AuthNotifier extends AsyncNotifier<AuthenticatedUser?> {
     ref.invalidate(staffOutboxProvider);
     // A set-password code held from a link is no business of the next session.
     ref.invalidate(resetCodeProvider);
+    ref.invalidate(signupTokenProvider);
     // Spoken next-stop prompts on or off (M7): read again from the phone for
     // whoever signs in next.
     ref.invalidate(tripVoiceOnProvider);
@@ -273,6 +275,7 @@ class AuthNotifier extends AsyncNotifier<AuthenticatedUser?> {
     ref.invalidate(departmentPageNotifierProvider);
     ref.invalidate(driverPageNotifierProvider);
     ref.invalidate(earlyAccessNotifierProvider);
+    ref.invalidate(signupsNotifierProvider);
     ref.invalidate(demoRequestNotifierProvider);
     ref.invalidate(holidayPageNotifierProvider);
     ref.invalidate(inboxNotifierProvider);

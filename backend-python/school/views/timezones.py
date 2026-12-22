@@ -18,15 +18,18 @@ from __future__ import annotations
 import zoneinfo
 from datetime import datetime, timezone as dt_timezone
 
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from ..zones import ZONES
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+# Public since the website sign-up asks for a school's zone before anybody
+# has an account (docs/multi-tenant.md). The same fixed list for everybody.
+@authentication_classes([])
+@permission_classes([AllowAny])
 def index(request) -> Response:
     term = str(request.query_params.get("q", "")).strip().lower()
     now = datetime.now(dt_timezone.utc)

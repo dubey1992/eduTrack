@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from . import dates, mailer, modules, money, notice_attachments, payment_items, permissions, provisioning, school_logo, sms, student_photos, subdomains, teaching_report_photos, syllabus_scope, whatsapp, working_hours
 from .clock import DATE, DATE_TIME, TIME, SchoolClock
-from .enums import SchoolCategory, DemoRequestStatus, EarlyAccessStatus, PreferredTime, AnnouncementChannels, AttendanceAlertMode, MessageCategory, MessageChannel, MessageDeliveryStatus, MessageEvent, MessageStatus, UserRole
+from .enums import SchoolCategory, DemoRequestStatus, EarlyAccessStatus, PreferredTime, AnnouncementChannels, AttendanceAlertMode, MessageCategory, MessageChannel, MessageDeliveryStatus, MessageEvent, MessageStatus, SignupStatus, UserRole
 from .fields import as_utc
 from .models import School, Student, StudentTransportAssignment, User
 from .scope import SchoolScope
@@ -1849,3 +1849,36 @@ def provisioning_resource(school) -> dict:
             for row in rows
         ],
     }
+
+
+def signup_resource(signup) -> dict:
+    """A website sign-up, for the Super Admin. Never the password or the
+    link's digest."""
+    school = signup.school
+    reviewer = signup.reviewed_by
+    return {
+        "id": signup.id,
+        "school_name": signup.school_name,
+        "first_name": signup.first_name,
+        "last_name": signup.last_name,
+        "email": signup.email,
+        "phone": signup.phone,
+        "address": signup.address,
+        "city": signup.city,
+        "state": signup.state,
+        "postal_code": signup.postal_code,
+        "country": signup.country,
+        "currency_code": signup.currency_code,
+        "timezone": signup.timezone,
+        "status": signup.status,
+        "status_label": SignupStatus(signup.status).label if signup.status in SignupStatus.values else signup.status,
+        "verified_at": timestamp(signup.verified_at),
+        "reviewed_at": timestamp(signup.reviewed_at),
+        "reviewed_by": {"id": reviewer.id, "name": f"{reviewer.first_name} {reviewer.last_name}".strip()}
+        if reviewer
+        else None,
+        "rejection_reason": signup.rejection_reason,
+        "school": {"id": school.id, "name": school.name, "subdomain": school.subdomain} if school else None,
+        "created_at": timestamp(signup.created_at),
+    }
+

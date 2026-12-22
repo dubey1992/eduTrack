@@ -74,7 +74,8 @@ class TheSchemaIsDescribed(TestCase):
         #
         # Then school_provisioning_steps, a school's set-up step by step
         # (docs/multi-tenant.md, T3, 2026-12-22) - the first table made after
-        # the baseline, by migration 0005.
+        # the baseline, by migration 0005. Then school_signups, a school
+        # signing itself up on the website (0006).
         #
         # If this number moves again, either a table arrived without a model
         # or a model was invented for a table that is not there. Changing the
@@ -82,7 +83,7 @@ class TheSchemaIsDescribed(TestCase):
         # test pass.
         from django.apps import apps
 
-        self.assertEqual(111, len(list(apps.get_app_config("school").get_models())))
+        self.assertEqual(112, len(list(apps.get_app_config("school").get_models())))
 
     def test_django_owns_every_table_and_the_baseline_builds_them_all(self):
         # Since docs/schema-to-python.md S1 the migrations in school/migrations
@@ -103,6 +104,7 @@ class TheSchemaIsDescribed(TestCase):
         self.assertEqual(110, len(created))
         since_the_baseline = {
             "school_provisioning_steps",  # 0005 (docs/multi-tenant.md, T3)
+            "school_signups",  # 0006 (docs/multi-tenant.md, "Website sign-up")
         }
         self.assertEqual(set(), {model._meta.db_table for model in found} - created - since_the_baseline)
 

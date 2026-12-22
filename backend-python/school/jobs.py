@@ -23,6 +23,8 @@ from . import route_paths  # noqa: F401
 from .agents import notices as agent_notices  # noqa: F401
 # Registers the school set-up job (docs/multi-tenant.md, T3).
 from . import provisioning  # noqa: F401
+# Registers the website sign-up's email (docs/multi-tenant.md).
+from . import signups  # noqa: F401
 from .enums import MessageChannel, MessageStatus, SchoolCategory, UserRole, UserStatus
 from .gateways import Result, Template
 from .clock import DATE_TIME, SchoolClock

@@ -280,3 +280,36 @@ class PayoutRequestThrottle(PerAccountThrottle):
 
     scope = "payout-request"
     rate = "20/hour"
+
+
+class SignupThrottle(SimpleRateThrottle):
+    """The website's sign-up form (docs/multi-tenant.md): a public write that
+    sends an email. Five a minute from one address."""
+
+    scope = "signup"
+    rate = "5/min"
+
+    def get_cache_key(self, request, view) -> str | None:
+        if request.method != "POST":
+            return None
+
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class SignupHourlyThrottle(SignupThrottle):
+    """And twenty an hour, so a slow script cannot fill a mailbox either."""
+
+    scope = "signup-hour"
+    rate = "20/hour"
+
+
+class SignupLinkThrottle(SimpleRateThrottle):
+    """Opening and using the emailed link: the token is long enough that
+    guessing is hopeless, and this keeps it so."""
+
+    scope = "signup-link"
+    rate = "20/min"
+
+    def get_cache_key(self, request, view) -> str | None:
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
