@@ -1,6 +1,7 @@
 import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/network/paginated_response.dart';
 import 'package:edutrack_app/features/schools/data/models/school.dart';
+import 'package:edutrack_app/features/schools/data/models/subdomain_check.dart';
 import 'package:edutrack_app/features/schools/data/models/working_week.dart';
 import 'package:edutrack_app/features/schools/data/models/timezone_option.dart';
 import 'package:edutrack_app/features/schools/data/school_repository.dart';
@@ -126,6 +127,7 @@ class FakeSchoolRepository implements SchoolRepository {
     required SchoolCategory category,
     DateTime? trialEndsOn,
     BillingCycle? billingCycle,
+    String? subdomain,
     String? adminFirstName,
     String? adminLastName,
     String? adminEmail,
@@ -133,6 +135,7 @@ class FakeSchoolRepository implements SchoolRepository {
   }) async {
     lastCreateCategory = category;
     lastCreateTrialEndsOn = trialEndsOn;
+    lastCreateSubdomain = subdomain;
     lastCreateAdmin = adminFirstName == null
         ? null
         : {'first_name': adminFirstName, 'last_name': adminLastName, 'email': adminEmail, 'password': adminPassword};
@@ -156,6 +159,7 @@ class FakeSchoolRepository implements SchoolRepository {
       logoUrl: null,
       status: SchoolStatus.active,
       category: category,
+      subdomain: parentSchoolId == null ? subdomain ?? _stem(name) : null,
     );
     _schools.add(school);
     return school;
@@ -186,8 +190,10 @@ class FakeSchoolRepository implements SchoolRepository {
     DateTime? trialEndsOn,
     bool setBillingCycle = false,
     BillingCycle? billingCycle,
+    String? subdomain,
   }) async {
     lastUpdateCategory = category;
+    lastUpdateSubdomain = subdomain;
     lastUpdateBillingCycle = setBillingCycle ? billingCycle : lastUpdateBillingCycle;
     if (failUpdateWith != null) throw failUpdateWith!;
 
@@ -211,10 +217,52 @@ class FakeSchoolRepository implements SchoolRepository {
       logoUrl: existing.logoUrl,
       status: existing.status,
       category: category ?? existing.category,
+      subdomain: subdomain == null
+          ? existing.subdomain
+          : (subdomain.isEmpty ? _stem(name ?? existing.name) : subdomain),
     );
     _schools[index] = updated;
     return updated;
   }
+
+  /// What the last create and update sent as the address; null when left out.
+  String? lastCreateSubdomain;
+  String? lastUpdateSubdomain;
+
+  /// Addresses the fake server says another school has.
+  Set<String> takenSubdomains = {};
+  Failure? failCheckWith;
+
+  /// Every address check asked, as (subdomain, name, schoolId).
+  final List<(String?, String?, int?)> subdomainChecks = [];
+
+  @override
+  Future<SubdomainCheck> checkSubdomain({String? subdomain, String? name, int? schoolId}) async {
+    subdomainChecks.add((subdomain, name, schoolId));
+    if (failCheckWith != null) throw failCheckWith!;
+
+    var address = subdomain ?? _stem(name ?? '');
+    if (subdomain == null) {
+      var number = 1;
+      final stem = address;
+      while (takenSubdomains.contains(address)) {
+        address = '$stem-${++number}';
+      }
+    }
+
+    final taken = takenSubdomains.contains(address);
+
+    return SubdomainCheck(
+      subdomain: address,
+      available: !taken,
+      message: taken ? '"$address.school365ai.com" is already used by another school.' : null,
+      portalUrl: taken ? null : 'https://$address.school365ai.com',
+    );
+  }
+
+  /// The server's rule, near enough for a fake: words joined by hyphens.
+  static String _stem(String name) =>
+      name.toLowerCase().replaceAll("'", '').replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
 
   @override
   Future<School> setActive(int schoolId, bool active) async {

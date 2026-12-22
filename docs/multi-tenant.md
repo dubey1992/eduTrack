@@ -1,6 +1,6 @@
 # Multi-tenant: a subdomain and a database per school
 
-Status: **plan, nothing built.** Asked for 2026-12-22. D1-D4 decided
+Status: **T1 built 2026-12-22** (not deployed); T2-T7 not started. Asked for 2026-12-22. D1-D4 decided
 2026-12-22 (below). **Target host changed 2026-12-22: production moves from
 cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
 
@@ -156,3 +156,27 @@ the cut-over date. T1-T4 do not depend on it.
 | T7 | Phone apps: school code at first sign-in. | T2, D5 |
 
 T1-T4 and T7 are needed whichever way D1 goes.
+
+## T1 as built (2026-12-22)
+
+- `schools.subdomain` varchar(30), null, unique, lower case - migration
+  `0004_school_subdomain`, which also gave every existing standalone school
+  and group parent an address made from its name (oldest school keeps the
+  plain name; then `-2`, `-3` ...). Branches stay null.
+- Rules in `school/subdomains.py`: 3-30 characters, `a-z 0-9 -`, no hyphen at
+  either end, no `--`, not reserved (`www`, `api`, `admin`, `mail`, ... -
+  `RESERVED`), not taken. The domain is the `TENANT_BASE_DOMAIN` setting
+  (default `school365ai.com`; Flutter `--dart-define=TENANT_BASE_DOMAIN`).
+- Create/edit (`StoreSchoolRequest` / `UpdateSchoolRequest`, Super Admin
+  only): blank on create = made from the name; an existing address cannot be
+  emptied; a branch may not have one, and becoming a branch clears it in the
+  same save; a branch leaving its group gets one. Changes are audited with the
+  rest of the school's fields.
+- `GET /api/v1/schools/subdomain-check?subdomain=&school_id=` or `?name=`
+  (Super Admin only): `{subdomain, available, message, portal_url}`.
+- The school resource carries `subdomain` and `portal_url`.
+- Flutter: `SubdomainField` on Add/Edit School (suggests from the name until
+  somebody types; checks a typed address a moment after typing; a branch
+  shows where its address is instead), and "School address" on the school's
+  page.
+- Not yet: nothing answers on `abc.school365ai.com` - that is T2.

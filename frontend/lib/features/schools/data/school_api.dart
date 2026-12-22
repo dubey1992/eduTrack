@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
 import 'models/school.dart';
+import 'models/subdomain_check.dart';
 import 'models/timezone_option.dart';
 
 final schoolApiProvider = Provider<SchoolApi>((ref) => SchoolApi(ref.watch(dioClientProvider)));
@@ -34,6 +35,16 @@ class SchoolApi {
   Future<School> find(int schoolId) async {
     final response = await _dio.get('/schools/$schoolId');
     return School.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Whether [subdomain] is free - or, given only a [name], a free one made
+  /// from it. [schoolId] is the school being edited, which may keep its own.
+  Future<SubdomainCheck> checkSubdomain({String? subdomain, String? name, int? schoolId}) async {
+    final response = await _dio.get(
+      '/schools/subdomain-check',
+      queryParameters: {'subdomain': ?subdomain, 'name': ?name, 'school_id': ?schoolId},
+    );
+    return SubdomainCheck.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<School> create(Map<String, dynamic> payload) async {

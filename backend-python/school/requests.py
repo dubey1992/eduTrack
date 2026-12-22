@@ -21,7 +21,7 @@ import decimal
 import re
 import zoneinfo
 
-from . import attendants, audit, class_levels, hashing, roll_numbers, mailer, marketing, notices, notifications, payment_items, permissions, school_breaks, site_pages, sms, syllabus_scope, whatsapp
+from . import attendants, audit, subdomains, class_levels, hashing, roll_numbers, mailer, marketing, notices, notifications, payment_items, permissions, school_breaks, site_pages, sms, syllabus_scope, whatsapp
 from .enums import (
     BillingCycle,
     GradeScaleKind,
@@ -447,6 +447,10 @@ class SchoolForm(serializers.Serializer):
     # How often the school pays its maintenance (docs/agents.md, AG1): a label
     # for commission and reports, never a gate on the product.
     billing_cycle = LaravelCharField("billing_cycle", max_length=10, required=False, allow_null=True)
+    # <subdomain>.school365ai.com (docs/multi-tenant.md, T1). Left blank, one
+    # is made from the name. The length limit here is only a ceiling; the
+    # real rules, with their own messages, are in school/subdomains.py.
+    subdomain = optional_text("subdomain", 100)
 
     def __init__(self, *args, school: School = None, **kwargs) -> None:
         if "data" in kwargs:
@@ -525,6 +529,11 @@ class SchoolForm(serializers.Serializer):
         if trial_error:
             errors["trial_ends_on"] = [trial_error]
 
+        subdomain_error = self.check_subdomain(attrs)
+
+        if subdomain_error:
+            errors["subdomain"] = [subdomain_error]
+
         if errors:
             raise serializers.ValidationError(errors)
 
@@ -567,6 +576,42 @@ class SchoolForm(serializers.Serializer):
             return "The trial cannot end before today."
 
         return None
+
+    def check_subdomain(self, attrs: dict) -> str | None:
+        """One address per tenant: a branch has none, every other school one.
+
+        Read as the school will be after the save, like the trial. Becoming a
+        branch clears the address in the same save; a school left without one
+        (a new school, or a branch leaving its group) gets one made from its
+        name by the service - `None` here means exactly that.
+        """
+        current = self.school
+        sent = "subdomain" in attrs
+        value = subdomains.normalise(attrs.get("subdomain"))
+        parent_id = attrs["parent_school_id"] if "parent_school_id" in attrs else getattr(current, "parent_school_id", None)
+
+        if parent_id is not None:
+            if value is not None and value != getattr(current, "subdomain", None):
+                return "A branch is reached through its group's address, so it has no subdomain of its own."
+
+            attrs["subdomain"] = None
+
+            return None
+
+        if not sent:
+            return None
+
+        if value is None:
+            if current is not None and current.subdomain:
+                return "Enter a subdomain. A school's address cannot be left empty."
+
+            attrs["subdomain"] = None
+
+            return None
+
+        attrs["subdomain"] = value
+
+        return subdomains.problem(value, school_id=getattr(current, "id", None))
 
     def check_parent(self, parent_id) -> str | None:
         """Keeps a school group exactly one level deep.

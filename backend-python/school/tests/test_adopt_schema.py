@@ -15,15 +15,29 @@ def table(columns=None, constraints=None, indexes=None) -> dict:
     return {"columns": columns or {}, "constraints": constraints or {}, "indexes": indexes or {}}
 
 
+# What the migrations after the baseline add, as `differences` words it. The
+# fingerprint must keep describing the baseline - it is what adopt_schema
+# compares a Laravel-built database with, before `migrate` runs these - so a
+# migration that changes the schema adds its lines here, not to the file.
+SINCE_THE_BASELINE = [
+    # 0004_school_subdomain (docs/multi-tenant.md, T1)
+    "schools: unexpected column subdomain",
+    "schools: unexpected constraint schools_subdomain_key",
+    "schools: unexpected index schools_subdomain_06dd669a_like",
+    "schools: unexpected index schools_subdomain_key",
+]
+
+
 class TheFingerprint(TestCase):
     def test_it_is_exactly_what_the_migrations_build(self):
         # The test database is built by running the migrations, so this is the
         # proof the saved fingerprint describes the baseline - not a copy of a
-        # database that has since drifted.
+        # database that has since drifted - and that nothing but the listed
+        # later migrations changed it.
         expected = json.loads(FINGERPRINT.read_text(encoding="utf-8"))
 
         self.assertEqual(110, len(expected))
-        self.assertEqual([], differences(fingerprint(), expected))
+        self.assertEqual(SINCE_THE_BASELINE, differences(fingerprint(), expected))
 
     def test_laravel_and_django_bookkeeping_tables_are_never_part_of_it(self):
         self.assertTrue(adopt_schema.ignored("migrations"))

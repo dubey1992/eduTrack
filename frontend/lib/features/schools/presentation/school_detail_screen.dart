@@ -162,6 +162,8 @@ class _Facts extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             for (final fact in <(String, String?)>[
+              // The school's own address (docs/multi-tenant.md); a branch has none.
+              ('School address', school.portalUrl?.replaceFirst('https://', '')),
               ('Registration number', school.registrationNumber),
               ('Email', school.email),
               ('Phone', school.phone),

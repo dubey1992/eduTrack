@@ -79,6 +79,8 @@ class School {
     this.trialEndsLabel,
     this.trialDaysLeft,
     this.billingCycle,
+    this.subdomain,
+    this.portalUrl,
   });
 
   factory School.fromJson(Map<String, dynamic> json) {
@@ -110,6 +112,8 @@ class School {
       trialEndsLabel: json['trial_ends_label'] as String?,
       trialDaysLeft: json['trial_days_left'] as int?,
       billingCycle: BillingCycle.fromApiValue(json['billing_cycle'] as String?),
+      subdomain: json['subdomain'] as String?,
+      portalUrl: json['portal_url'] as String?,
     );
   }
 
@@ -173,6 +177,12 @@ class School {
   /// Null until the Super Admin sets it.
   final BillingCycle? billingCycle;
 
+  /// The school's own address, `<subdomain>.school365ai.com`
+  /// (docs/multi-tenant.md). Null on a branch, which is reached through its
+  /// group's.
+  final String? subdomain;
+  final String? portalUrl;
+
   /// "Trial ends in 5 days", "Trial ends today", "Trial ended 09/01/2026" -
   /// or null for a school that is not in trial.
   String? get trialNote {
@@ -210,6 +220,8 @@ class School {
       trialEndsLabel: trialEndsLabel,
       trialDaysLeft: trialDaysLeft,
       billingCycle: billingCycle,
+      subdomain: subdomain,
+      portalUrl: portalUrl,
     );
   }
 }

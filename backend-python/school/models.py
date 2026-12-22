@@ -1686,6 +1686,9 @@ class School(models.Model):
     trial_ends_on = models.DateField(blank=True, null=True)
     # The setup guide was finished or hidden (docs/onboarding.md, O4).
     setup_guide_closed_at = UtcDateTimeField(blank=True, null=True)
+    # <subdomain>.school365ai.com, lower case (school/subdomains.py). Null on
+    # a branch, which is reached through its group's (docs/multi-tenant.md).
+    subdomain = models.CharField(max_length=30, unique=True, blank=True, null=True)
 
     class Meta:
         db_table = 'schools'

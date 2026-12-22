@@ -296,6 +296,9 @@ FAMILY_APP_LINK_FINGERPRINTS = [
 PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "https://api.school365ai.com/api/v1")
 DEFAULT_FROM_EMAIL = os.environ.get("MAIL_FROM_ADDRESS", "hello@example.com")
 
+# Each school's own address is <subdomain>.<this> (docs/multi-tenant.md, T1).
+TENANT_BASE_DOMAIN = os.environ.get("TENANT_BASE_DOMAIN", "school365ai.com")
+
 # Printed to the console while developing, as Laravel's `log` mailer writes to
 # its log - and real SMTP otherwise. The console copy of a reset email carries
 # a live link, which is acceptable on a developer's machine and nowhere else,

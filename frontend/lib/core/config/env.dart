@@ -14,6 +14,10 @@ class Env {
   /// --dart-define=API_BASE_URL=... when running on an emulator.
   static const String apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000/api/v1');
 
+  /// The domain each school's own address sits under, `<subdomain>.<this>`
+  /// (docs/multi-tenant.md). Matches the server's TENANT_BASE_DOMAIN.
+  static const String tenantBaseDomain = String.fromEnvironment('TENANT_BASE_DOMAIN', defaultValue: 'school365ai.com');
+
   /// Whether the build was told where the API is.
   static const bool apiBaseUrlGiven = bool.hasEnvironment('API_BASE_URL');
 

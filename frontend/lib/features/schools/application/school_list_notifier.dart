@@ -108,6 +108,7 @@ class SchoolPageNotifier extends AsyncNotifier<PagedList<School>> {
     required SchoolCategory category,
     DateTime? trialEndsOn,
     BillingCycle? billingCycle,
+    String? subdomain,
     String? adminFirstName,
     String? adminLastName,
     String? adminEmail,
@@ -135,6 +136,7 @@ class SchoolPageNotifier extends AsyncNotifier<PagedList<School>> {
           category: category,
           trialEndsOn: trialEndsOn,
           billingCycle: billingCycle,
+          subdomain: subdomain,
           adminFirstName: adminFirstName,
           adminLastName: adminLastName,
           adminEmail: adminEmail,
@@ -169,6 +171,7 @@ class SchoolPageNotifier extends AsyncNotifier<PagedList<School>> {
     DateTime? trialEndsOn,
     bool setBillingCycle = false,
     BillingCycle? billingCycle,
+    String? subdomain,
   }) async {
     final updated = await ref
         .read(schoolRepositoryProvider)
@@ -194,6 +197,7 @@ class SchoolPageNotifier extends AsyncNotifier<PagedList<School>> {
           trialEndsOn: trialEndsOn,
           setBillingCycle: setBillingCycle,
           billingCycle: billingCycle,
+          subdomain: subdomain,
         );
 
     this.state = this.state.whenData(

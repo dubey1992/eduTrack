@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from django.utils import timezone
 
-from . import dates, mailer, modules, money, notice_attachments, payment_items, permissions, school_logo, sms, student_photos, teaching_report_photos, syllabus_scope, whatsapp, working_hours
+from . import dates, mailer, modules, money, notice_attachments, payment_items, permissions, school_logo, sms, student_photos, subdomains, teaching_report_photos, syllabus_scope, whatsapp, working_hours
 from .clock import DATE, DATE_TIME, TIME, SchoolClock
 from .enums import SchoolCategory, DemoRequestStatus, EarlyAccessStatus, PreferredTime, AnnouncementChannels, AttendanceAlertMode, MessageCategory, MessageChannel, MessageDeliveryStatus, MessageEvent, MessageStatus, UserRole
 from .fields import as_utc
@@ -1590,6 +1590,9 @@ def school_resource(school: School, branch_count: int | None = None) -> dict:
         "status": school.status,
         **school_category(school),
         "billing_cycle": school.billing_cycle,
+        # The school's own address (docs/multi-tenant.md). Null on a branch.
+        "subdomain": school.subdomain,
+        "portal_url": subdomains.portal_url(school.subdomain),
         "created_at": timestamp(school.created_at),
     }
 

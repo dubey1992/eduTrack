@@ -28,6 +28,7 @@ School _school({
   String? longitude = '73.8567000',
   String workingDays = '1111100',
   SchoolStatus status = SchoolStatus.active,
+  String? portalUrl = 'https://abbey-road.school365ai.com',
 }) {
   return School(
     id: 7,
@@ -47,6 +48,7 @@ School _school({
     workingDays: WorkingWeek.fromApiValue(workingDays),
     logoUrl: null,
     status: status,
+    portalUrl: portalUrl,
   );
 }
 
@@ -117,6 +119,14 @@ void main() {
     expect(find.text('head@abbey.invalid'), findsOneWidget);
     expect(find.text('Asia/Kolkata'), findsOneWidget);
     expect(find.text('Monday to Friday'), findsOneWidget);
+    expect(find.text('abbey-road.school365ai.com'), findsOneWidget);
+  });
+
+  testWidgets('a branch shows no address of its own', (tester) async {
+    await tester.pumpWidget(wrap(FakeSchoolRepository(schools: [_school(portalUrl: null)])));
+    await tester.pumpAndSettle();
+
+    expect(find.text('School address'), findsNothing);
   });
 
   testWidgets('a half day is named here too', (tester) async {

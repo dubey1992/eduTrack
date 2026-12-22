@@ -12,6 +12,7 @@ import 'widgets/parent_school_field.dart';
 import 'widgets/postal_code_field.dart';
 import 'widgets/billing_cycle_field.dart';
 import 'widgets/school_category_field.dart';
+import 'widgets/subdomain_field.dart';
 import 'widgets/timezone_field.dart';
 import 'widgets/working_days_field.dart';
 import '../data/models/school.dart';
@@ -30,6 +31,7 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: widget.school.name);
   late final _registrationController = TextEditingController(text: widget.school.registrationNumber ?? '');
+  late final _subdomainController = TextEditingController(text: widget.school.subdomain ?? '');
   late final _emailController = TextEditingController(text: widget.school.email);
   late final _phoneController = TextEditingController(text: widget.school.phone);
   late final _addressController = TextEditingController(text: widget.school.address);
@@ -55,6 +57,7 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
   void dispose() {
     _nameController.dispose();
     _registrationController.dispose();
+    _subdomainController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
@@ -105,6 +108,9 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
             trialEndsOn: _trialEndsOn,
             setBillingCycle: true,
             billingCycle: _billingCycle,
+            // Left out for a branch. Empty only for a branch leaving its
+            // group, which the server then gives an address of its own.
+            subdomain: _parentSchoolId != null ? null : _subdomainController.text.trim().toLowerCase(),
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('School updated.')));
@@ -147,6 +153,16 @@ class _EditSchoolDialogState extends ConsumerState<EditSchoolDialog> {
                   decoration: const InputDecoration(labelText: 'School name'),
                   validator: (v) => _required(v, 'School name'),
                 ),
+                const SizedBox(height: 10),
+                if (_parentSchoolId == null)
+                  SubdomainField(
+                    controller: _subdomainController,
+                    schoolId: widget.school.id,
+                    required: (widget.school.subdomain ?? '').isNotEmpty,
+                    errorText: _fieldErrors['subdomain']?.first,
+                  )
+                else
+                  const BranchAddressNote(),
                 const SizedBox(height: 10),
                 SchoolCategoryField(
                   category: _category,

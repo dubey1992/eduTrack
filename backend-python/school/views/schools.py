@@ -20,7 +20,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .. import photos, school_logo
+from .. import photos, school_logo, subdomains
 from ..enums import SchoolStatus
 from ..models import EarlyAccessRequest, School
 from ..pagination import LaravelPagination
@@ -113,6 +113,45 @@ def locations(request) -> Response:
         )
 
     return Response({"placed": placed, "unplaced": unplaced, "more_than_shown": more})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def subdomain_check(request) -> Response:
+    """Whether an address is free, or one made from a name (docs/multi-tenant.md, T1).
+
+    `?subdomain=abc` answers for that address; `school_id` names the school
+    being edited, which may keep its own. `?name=...` alone suggests a free
+    one, which is what Add School fills its field with. Only the Super Admin
+    names addresses, so only the Super Admin may ask - an open check would
+    list which schools are on the platform.
+    """
+    authorize(SchoolPolicy.create(request.user))
+
+    raw_id = (request.query_params.get("school_id") or "").strip()
+
+    if raw_id and not raw_id.isdigit():
+        raise ValidationError({"school_id": ["The school id field must be an integer."]})
+
+    school_id = int(raw_id) if raw_id else None
+    typed = subdomains.normalise(request.query_params.get("subdomain"))
+
+    if typed is None:
+        name = (request.query_params.get("name") or "").strip()
+
+        if not name:
+            raise ValidationError({"subdomain": ["Enter a subdomain, or a school name to suggest one from."]})
+
+        typed = subdomains.suggest(name, school_id=school_id)
+
+    problem = subdomains.problem(typed, school_id=school_id)
+
+    return Response({
+        "subdomain": typed,
+        "available": problem is None,
+        "message": problem,
+        "portal_url": None if problem else subdomains.portal_url(typed),
+    })
 
 
 def store(request) -> Response:

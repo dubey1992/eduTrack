@@ -256,6 +256,7 @@ urlpatterns = [
     # <int:school_id> route, which would otherwise never match "locations"
     # but would shadow any later text segment added beside it.
     path("api/v1/schools/locations", schools.locations),
+    path("api/v1/schools/subdomain-check", schools.subdomain_check),
     path("api/v1/schools/<int:school_id>", schools.detail),
     path("api/v1/schools/<int:school_id>/logo", schools.logo),
     path("api/v1/schools/<int:school_id>/activate", schools.activate),

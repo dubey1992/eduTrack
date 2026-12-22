@@ -39,6 +39,7 @@ from . import (
     school_breaks,
     sms,
     student_photos,
+    subdomains,
     syllabus_scope,
     tokens,
     whatsapp,
@@ -630,6 +631,11 @@ class SchoolService:
         both or neither, so a failure creating the admin never leaves a school
         that nobody can sign in to."""
         now = timezone.now()
+        data = {**data}
+
+        # Every tenant has an address; a branch is reached through its group's.
+        if data.get("parent_school_id") is None and not data.get("subdomain"):
+            data["subdomain"] = subdomains.suggest(data.get("name", ""))
 
         with transaction.atomic():
             school = School.objects.create(
@@ -670,6 +676,11 @@ class SchoolService:
 
         for field, value in data.items():
             setattr(school, field, value)
+
+        # A branch that has left its group is a tenant again, and needs an
+        # address of its own.
+        if school.parent_school_id is None and not school.subdomain:
+            school.subdomain = subdomains.suggest(school.name, school_id=school.id)
 
         school.updated_at = timezone.now()
         school.save()

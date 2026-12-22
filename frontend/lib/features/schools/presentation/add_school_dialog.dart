@@ -16,6 +16,7 @@ import 'widgets/parent_school_field.dart';
 import 'widgets/postal_code_field.dart';
 import 'widgets/billing_cycle_field.dart';
 import 'widgets/school_category_field.dart';
+import 'widgets/subdomain_field.dart';
 import 'widgets/timezone_field.dart';
 import 'widgets/working_days_field.dart';
 
@@ -35,6 +36,7 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: widget.fromEarlyAccess?.schoolName ?? '');
   final _registrationController = TextEditingController();
+  final _subdomainController = TextEditingController();
   late final _emailController = TextEditingController(text: widget.fromEarlyAccess?.email ?? '');
   // PhoneNumberField splits a '+91 9876543210' back into dial code and number, so seeding the whole
   // value is enough.
@@ -90,6 +92,7 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
   void dispose() {
     _nameController.dispose();
     _registrationController.dispose();
+    _subdomainController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
@@ -140,6 +143,11 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
             category: _category!,
             trialEndsOn: _category == SchoolCategory.trial ? _trialEndsOn : null,
             billingCycle: _billingCycle,
+            // A branch is reached through its group's address; blank, the
+            // server makes one from the name.
+            subdomain: _parentSchoolId != null || _subdomainController.text.trim().isEmpty
+                ? null
+                : _subdomainController.text.trim().toLowerCase(),
             adminFirstName: _createAdmin ? _adminFirstNameController.text.trim() : null,
             adminLastName: _createAdmin ? _adminLastNameController.text.trim() : null,
             adminEmail: _createAdmin && _adminEmailController.text.trim().isNotEmpty
@@ -277,6 +285,15 @@ class _AddSchoolDialogState extends ConsumerState<AddSchoolDialog> {
                   decoration: const InputDecoration(labelText: 'School name'),
                   validator: (v) => _required(v, 'School name'),
                 ),
+                const SizedBox(height: 10),
+                if (_parentSchoolId == null)
+                  SubdomainField(
+                    controller: _subdomainController,
+                    schoolName: _nameController,
+                    errorText: _serverError('subdomain'),
+                  )
+                else
+                  const BranchAddressNote(),
                 const SizedBox(height: 10),
                 SchoolCategoryField(
                   category: _category,

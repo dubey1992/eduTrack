@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/paginated_response.dart';
 import 'models/school.dart';
+import 'models/subdomain_check.dart';
 import 'models/working_week.dart';
 import 'models/timezone_option.dart';
 import 'school_api.dart';
@@ -78,6 +79,7 @@ class SchoolRepository {
     required SchoolCategory category,
     DateTime? trialEndsOn,
     BillingCycle? billingCycle,
+    String? subdomain,
     String? adminFirstName,
     String? adminLastName,
     String? adminEmail,
@@ -104,6 +106,8 @@ class SchoolRepository {
         'category': category.apiValue,
         'trial_ends_on': _isoDate(trialEndsOn),
         'billing_cycle': billingCycle?.apiValue,
+        // Left out, the server makes one from the name.
+        'subdomain': ?subdomain,
         // The first School Admin, created in the same save. Left out, only
         // the school is created; no password means a set-password email.
         'admin_first_name': ?adminFirstName,
@@ -141,9 +145,13 @@ class SchoolRepository {
     // Sent only from the edit form, where "Not set" is a real choice.
     bool setBillingCycle = false,
     BillingCycle? billingCycle,
+    // Left out for a branch, which has no address of its own. An empty one
+    // asks the server to make one (a branch leaving its group).
+    String? subdomain,
   }) async {
     try {
       return await _api.update(schoolId, {
+        'subdomain': ?subdomain,
         if (setBillingCycle) 'billing_cycle': billingCycle?.apiValue,
         'category': ?category?.apiValue,
         // Only a trial has an end date; the server clears it for the rest.
@@ -165,6 +173,14 @@ class SchoolRepository {
         'latitude': latitude,
         'longitude': longitude,
       });
+    } on DioException catch (e) {
+      throw failureFromDioException(e);
+    }
+  }
+
+  Future<SubdomainCheck> checkSubdomain({String? subdomain, String? name, int? schoolId}) async {
+    try {
+      return await _api.checkSubdomain(subdomain: subdomain, name: name, schoolId: schoolId);
     } on DioException catch (e) {
       throw failureFromDioException(e);
     }
