@@ -35,9 +35,9 @@ class Browsing(TestCase):
         # Created oldest first, so "newest first" is not the insertion order
         # by accident.
         self.oldest = self.school("Abbey Road School", city="Pune", email="head@abbey.invalid")
-        self.middle = self.school("Beacon Hill", city="Mumbai", registration_number="REG-7781")
+        self.middle = self.school("Beacon Hill", city="Mumbai", email="office@beacon.invalid", registration_number="REG-7781")
         self.newest = self.school("Cedar Grove", city="Pune", email="office@cedar.invalid")
-        self.closed = self.school("Zenith Academy", city="Delhi", status="inactive")
+        self.closed = self.school("Zenith Academy", city="Delhi", email="office@zenith.invalid", status="inactive")
 
     def school(self, name: str, **overrides) -> School:
         made = factories.SchoolFactory(name=name, **overrides)

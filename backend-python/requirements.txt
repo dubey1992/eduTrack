@@ -10,8 +10,10 @@ Django==5.2.17
 djangorestframework==3.18.2
 
 # psycopg 3, binary build - no local libpq or compiler needed, which matters on
-# Windows and on shared hosting alike.
-psycopg[binary]==3.2.3
+# Windows and on shared hosting alike. 3.2.13, the last bug-fix release of the
+# 3.2 line: 3.2.3 has no Python 3.14 build (the first is 3.2.10), and staying
+# on 3.2 rather than 3.3 keeps the move to 3.14 (2026-12-22) to one variable.
+psycopg[binary]==3.2.13
 
 # Test data, the equivalent of Laravel's factories.
 factory-boy==3.3.1

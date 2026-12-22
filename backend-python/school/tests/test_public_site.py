@@ -299,7 +299,7 @@ class Building(TestCase):
         htaccess = (public_site.ASSETS / "htaccess").read_text(encoding="utf-8")
 
         self.assertIn("connect-src 'self' https://api.school365ai.com;", htaccess)
-        self.assertIn("RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]", htaccess)
+        self.assertIn(r"RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]", htaccess)
 
     def test_a_page_reads_its_published_text_not_its_draft(self):
         self.build()
@@ -524,8 +524,8 @@ class EveryPageIsFoundAndHasOneAddress(TestCase):
     def test_one_address_per_page(self):
         rules = self.read(".htaccess")
 
-        for rule in ("RewriteRule ^index\.html$ / [R=301,L]", "RewriteRule ^(.+)/$ /$1 [R=301,L]",
-                     "\s/site/pages/([a-z0-9-]+)\.html[\s?]"):
+        for rule in (r"RewriteRule ^index\.html$ / [R=301,L]", "RewriteRule ^(.+)/$ /$1 [R=301,L]",
+                     r"\s/site/pages/([a-z0-9-]+)\.html[\s?]"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, rules)
 

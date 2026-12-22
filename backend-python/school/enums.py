@@ -1,4 +1,4 @@
-"""The enums, as the API spells them.
+r"""The enums, as the API spells them.
 
 Every one of these is a string the Flutter apps compare against - "SCHOOL_ADMIN",
 "active" - so the stored value is contract, not an implementation detail. They

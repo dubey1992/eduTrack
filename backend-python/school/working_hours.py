@@ -1,4 +1,4 @@
-"""How long somebody was at work.
+r"""How long somebody was at work.
 
 Ported from App\Support\WorkingHours. Formats a check-in and check-out pair
 as "7h 25m", or nothing when either side is missing - half a pair says nothing
