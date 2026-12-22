@@ -56,6 +56,8 @@ Schools operate in different countries, so currency is a first-class field:
 
 **`backend/` holds settings only:** `backend/.env`, which production reads, and `.env.example`. Never add code there. The Laravel API was retired after the move to Python (`docs/python-migration.md`) and its code removed on 2026-12-13; its migrations followed on 2026-12-16 (`docs/schema-to-python.md`).
 
+**Moving to AWS (decided 2026-12-22):** production is planned to move from cPanel to AWS (RDS PostgreSQL 16, one database per school — `docs/multi-tenant.md`). New work targets AWS; until the cut-over the live site stays on cPanel as below.
+
 **Deployment constraint:** cPanel shared hosting — PostgreSQL via cPanel, the database-backed queue (`manage.py work_queue`) and cron only if the host supports them (verify; design a cPanel-compatible fallback otherwise), local/cPanel file storage initially (architecture must allow moving to S3 later). **No** Docker, Redis, Kubernetes, microservices, MySQL, or NestJS.
 
 ## 7. Flutter Architecture

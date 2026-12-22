@@ -1,0 +1,158 @@
+# Multi-tenant: a subdomain and a database per school
+
+Status: **plan, nothing built.** Asked for 2026-12-22. D1-D4 decided
+2026-12-22 (below). **Target host changed 2026-12-22: production moves from
+cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
+
+## Decided 2026-12-22
+
+- **D1 = (a) database per school, now.**
+- **D2 = school type + payments.** No subscription system; CLAUDE.md §4 stands.
+- **D3 = yes:** website sign-up creates an **In Trial** school, only after the
+  email is verified, rate limited, suspendable by Super Admin.
+- **D4 = one tenant per group:** a group's branches share one subdomain and
+  one database; Group Admin unchanged.
+
+## On AWS (decided 2026-12-22)
+
+The owner is moving production off cPanel to AWS, so the plan is built for
+AWS. The cPanel figures are kept because they are why database per school
+could not have lived there: 5 PostgreSQL databases (1 used), 5 subdomains,
+PostgreSQL 10, CGI, no SSH (read from cPanel `StatsBar/get_stats`).
+
+| Need | On AWS |
+|---|---|
+| Base + one database per school | **One RDS for PostgreSQL 16 instance** holding the base database and every school database (local dev is 16.16). No database cap worth meeting; size the instance, not the count. |
+| The app creating databases | A provisioning role with `CREATEDB` (not a superuser) creates each school's database and a login role that owns only that database. Its password is generated, encrypted with the existing per-school credential encryption, and kept in the base registry - never in a file. |
+| Too many connections | Many databases on one instance multiply connections (processes x tenants). `CONN_MAX_AGE` kept short for tenant aliases; RDS Proxy if the count bites. Measured in T0. |
+| Subdomains | DNS for `school365ai.com` moves to **Route 53**; one wildcard record `*.school365ai.com`. One **ACM wildcard certificate** covers every school - HTTPS from the first second, nothing per school. |
+| Migrations per school | No CGI time limit: provisioning runs in the worker (`manage.py work_queue` as a service), and a deploy runs `migrate_tenants` across every school database. |
+| Cron | Scheduled jobs (EventBridge Scheduler or the instance's cron) call the same management commands, which loop over tenants. |
+| Backups | RDS automated backups + snapshots cover the whole instance; a nightly per-school `pg_dump` to S3 gives one-school restore. |
+| Files | The S3 move CLAUDE.md §6 already allows for (uploads, PDFs, photos), with a per-school prefix. |
+
+Still to choose (see D8): what runs the app (EC2, Elastic Beanstalk or ECS
+Fargate), the region (Mumbai `ap-south-1` is closest to the current schools),
+and when to cut over from cPanel.
+
+## The request
+
+1. A central (base) database: the registry of every school, its subdomain
+   (`abcschool.school365ai.com`), its database reference, its status.
+2. A database of its own for every school: students, staff, attendance,
+   fees, examinations, everything school-owned, isolated from every other.
+3. Provisioning on registration: check the subdomain, create the database,
+   migrate it, create the first School Admin, map subdomain to database,
+   switch the school on.
+4. Super Admin screens to create, suspend and deactivate schools, and to
+   see each tenant's subdomain, database and provisioning state, without
+   reading the school's own data.
+5. Database-per-tenant, secure subdomain identification, automated
+   provisioning, backup, monitoring.
+
+## Where the code stands today
+
+- **One database, a `school_id` on every school-owned row.** 110 models; 77
+  foreign keys to `schools`. Isolation is enforced server-side by one class,
+  `school/scope.py` (`SchoolScope`), used in 249 places, with ALLOW/DENY
+  tests in every phase (CLAUDE.md §10).
+- **Some records are deliberately shared across schools**, and they are what
+  a split has to answer for:
+  - platform: `schools`, Super Admin users, `payments` (Super Admin records
+    what schools paid), agents and commission (`Agent`,
+    `AgentSchoolAssignment`, `AgentCommission`, payouts), platform messaging
+    and its monthly statements, site pages / blog / help, demo and
+    early-access requests;
+  - **branches**: a group is several `schools` rows joined by
+    `parent_school_id`, and a Group Admin reads across them
+    (`docs/branches.md`);
+  - **sign-in**: `users.email` is unique across the platform, and the web
+    app, Staff app, Driver app and Family app sign in at one address without
+    being told which school;
+  - Super Admin figures and Analytics count across schools.
+- **Website sign-up does not create a school.** The early-access form makes
+  a request; the Super Admin turns it into a school (Add School creates the
+  first admin in the same save).
+- **The production host** (`docs/deployment.md`, Phase 22 notes): cPanel, no
+  SSH, cron as the only way to run a command, long processes killed,
+  PostgreSQL **10.23**, the API served as **CGI** (~1.9 s a request), DNS at
+  GoDaddy as A records, Let's Encrypt via AutoSSL.
+
+## What database-per-tenant costs here
+
+Written against cPanel; on AWS the database-creation, subdomain and
+migration rows are answered by "On AWS" above. The rest stand.
+None of these block it; each one has to be designed, not discovered.
+
+| Area | What changes |
+|---|---|
+| Creating a database | The app cannot run `CREATE DATABASE` as the cPanel database user. On cPanel a database is made through UAPI `Postgresql::create_database` + `create_user` + `grant_all_privileges`, which means the API holds a cPanel token able to create (and drop) databases. Names get the account prefix (`uschool365ai_`). The plan may cap the number of databases - **unknown until checked**. |
+| Migrating it | All school migrations against an empty database, longer than a CGI request is allowed to live. Must run as a queued job from cron (`manage.py work_queue`), with the school in a *provisioning* state the UI shows. |
+| Every request | Middleware reads the host (`abc.school365ai.com`), looks the school up in the registry, and points the request at that school's database (a Django database router + a per-request connection). A host the registry does not know is a 404, never a fallback to some default school. |
+| Every cron job | Today one run covers all schools. Each job (reminders, commission release, statements, nudges ...) loops over tenant databases, and one tenant failing must not stop the rest. |
+| Every schema change | `migrate` runs once per tenant database. A deploy is done only when every tenant is migrated; `check_models` per tenant. |
+| Subdomains on the web | Each school needs DNS (one wildcard `*` A record at GoDaddy covers all) and HTTPS. AutoSSL **cannot issue a wildcard certificate** while DNS lives at GoDaddy, so each subdomain is added in cPanel and certified on its own, minutes to hours after sign-up. The API's CORS list and the CSP must accept `https://*.school365ai.com`. |
+| Phone apps | Staff, Driver and Family apps must learn the school before sign-in: a school code (the subdomain) typed once and remembered. |
+| Cross-school features | Payments, agents, messaging statements, Super Admin figures live in the base database and read tenants only through summaries the tenant pushes up. Branches: a whole group shares one tenant database, or Group Admin stops working. |
+| Backups | One dump per tenant database, plus the base. Restore of one school no longer touches the others - the real gain. |
+| Existing live schools | Copied out of the shared database into their own, one at a time, with the school read-only for the minutes it takes, and checked row-count for row-count before the switch. |
+
+## Decisions
+
+**D1 - Database per school, or one database with subdomains?**
+- *(a) Database per school, as asked.* Strongest isolation and per-school
+  backup/restore; the costs in the table above; every later feature pays
+  the per-tenant migration and cron cost.
+- *(b) Subdomains + central registry now, one database kept.* Delivers the
+  subdomain, registry, provisioning and Super Admin screens (items 1, 3, 4)
+  in weeks, on the isolation that already has 4,954 tests behind it; the
+  database split stays possible later because every row already carries
+  `school_id`.
+- Recommendation: **(b) first, then (a) as a separate, later step** if the
+  owner still wants it once the host question (D7) is answered. Either way
+  the subdomain and registry work is the same.
+
+**D2 - "Subscription details".** CLAUDE.md §4 says there is no subscription
+system; the only exception is messaging usage. Does the registry hold (i) the
+existing school type (Demo / In Trial / Live / Testing) and trial end, plus
+the payment records that already exist - recommended - or (ii) a real
+subscription with plans and renewals, which reverses §4?
+
+**D3 - Self sign-up.** Today the website asks; the Super Admin creates.
+Should the website create a school by itself? Recommended: yes, as an
+**In Trial** school, only after the email address is verified, rate limited,
+and Super Admin can suspend it - otherwise anyone can create databases on the
+host.
+
+**D4 - Branches.** One tenant per group (all branches in one database,
+Group Admin unchanged) - recommended - or one per branch (Group Admin needs
+cross-database reads)?
+
+**D5 - Phone apps.** School code typed once at first sign-in (recommended),
+or sign-in at a central address that looks the email up in the registry?
+
+**D6 - Existing schools.** Moved to their own databases (needs D1 = a), or
+kept on the shared database until a later date?
+
+**D7 - The host.** Settled by the AWS move: RDS PostgreSQL 16 with a
+`CREATEDB` provisioning role (see "On AWS").
+
+**D8 - AWS shape.** What runs the API and the worker (EC2 with systemd -
+closest to today; Elastic Beanstalk; ECS Fargate, which needs a container
+image and so an exception to CLAUDE.md §6's no-Docker rule), the region, and
+the cut-over date. T1-T4 do not depend on it.
+
+## Slices (once decided)
+
+| # | Slice | Needs |
+|---|---|---|
+| T0 | AWS proof: RDS instance, the provisioning role, create + migrate + drop one school database, connection count under load. | D8 |
+| T1 | Registry: `subdomain` on `schools` (unique, validated: lowercase, 3-30 chars, letters/digits/hyphen, a reserved list - `www`, `api`, `admin`, `mail`, `app`, ...), provisioning state, database reference. Super Admin edits it. | - |
+| T2 | Tenant from the host: middleware resolves `*.school365ai.com` to a school; a signed-in user on the wrong school's subdomain is refused (DENY tests); CORS/CSP for subdomains; the web app reads its subdomain. | T1 |
+| T3 | Provisioning job: queued, idempotent steps (subdomain -> DNS/SSL in cPanel -> [database -> migrate] -> first admin -> active), each step's state visible; failure leaves the school *provisioning failed* with a retry. | T1, D3 |
+| T4 | Super Admin tenant screen: status, subdomain, provisioning steps, last backup, activate/suspend/deactivate - figures only, no school records. | T3 |
+| T5 | Database per tenant: router, base vs tenant models split, cron loop, migrate-all-tenants deploy step, per-tenant backup. | D1 = a, T0 |
+| T6 | Move existing schools one at a time. | T5, D6 |
+| T7 | Phone apps: school code at first sign-in. | T2, D5 |
+
+T1-T4 and T7 are needed whichever way D1 goes.
