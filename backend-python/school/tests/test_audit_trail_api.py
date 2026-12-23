@@ -39,6 +39,7 @@ from school import (
     notice_replies,
     platform_messaging,
     signups,
+    tenants,
     promotion,
     services,
     tokens,
@@ -93,7 +94,7 @@ WRITES = ("objects.create(", ".save(", ".delete()", "update_or_create(", "get_or
 SWEPT = (
     services, promotion, check_in, platform_messaging, family_accounts, absence_notes, call_requests,
     notice_replies, guardian_invites, notice_attachments, teaching_report_photos, ptm,
-    gallery, signups,
+    gallery, signups, tenants,
 )
 
 

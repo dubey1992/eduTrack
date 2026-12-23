@@ -216,6 +216,14 @@ def revoke_all(user: User, keep: PersonalAccessToken | None = None) -> int:
     return deleted
 
 
+def revoke_schools(school_ids) -> int:
+    """Signs out everybody whose account belongs to these schools - staff,
+    bus crew and families alike. Returns how many sessions ended."""
+    holders = User.objects.filter(school_id__in=list(school_ids)).values("id")
+    deleted, _ = PersonalAccessToken.objects.filter(tokenable_type=TOKENABLE_TYPE, tokenable_id__in=holders).delete()
+    return deleted
+
+
 def touch(token: PersonalAccessToken) -> None:
     """Records that the token was used, the way Sanctum's guard does.
 

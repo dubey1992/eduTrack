@@ -1182,3 +1182,22 @@ class NotATenant(ApiError):
 
     status_code = status.HTTP_409_CONFLICT
     error_code = "NOT_A_TENANT"
+
+
+class SchoolInactive(ApiError):
+    """The person's school is switched off (docs/multi-tenant.md, T4).
+    Said only once the password is known to be right, so it tells a guesser
+    nothing about which schools exist."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    error_code = "SCHOOL_INACTIVE"
+
+    def __init__(self, message: str = "Your school's account is switched off. Contact School365AI.") -> None:
+        super().__init__(message)
+
+
+class TenantStatusUnchanged(ApiError):
+    """Switching a school off that is already off, or on that is already on."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "TENANT_STATUS_UNCHANGED"

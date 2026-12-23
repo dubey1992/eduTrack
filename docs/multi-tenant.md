@@ -1,6 +1,6 @@
 # Multi-tenant: a subdomain and a database per school
 
-Status: **T1 + T2 + T3 + website sign-up built 2026-12-22** (not deployed); T4-T7 not started. Asked for 2026-12-22. D1-D4 decided
+Status: **T1 + T2 + T3 + website sign-up built 2026-12-22, T4 built 2026-12-23** (not deployed); T5-T7 not started. Asked for 2026-12-22. D1-D4 decided
 2026-12-22 (below). **Target host changed 2026-12-22: production moves from
 cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
 
@@ -282,7 +282,7 @@ the school is created (overriding D3's "straight away").
   `verified_at`, `school_id`, `reviewed_by`, `reviewed_at`,
   `rejection_reason`, `ip`.
 - `POST /api/v1/signup` (public; 5/min and 20/hour per IP): validates the
-  form, and answers 202 "Check your email..." **whatever happened** - an
+  form, and answers 202 "We have sent a link..." **whatever happened** - an
   address that already signs in or is a school's own gets the same answer and
   no email, so the form never reveals who has an account. Asking again before
   using the link keeps one row with the latest answers and a new link (the old
@@ -314,3 +314,55 @@ the school is created (overriding D3's "straight away").
   built separately; adding a button there touches SEO, so it waits for the
   owner); no email to the person on rejection; no Super Admin notice when a
   sign-up arrives beyond the list.
+
+## T4 as built (2026-12-23)
+
+Decided by the owner 2026-12-23: **no new "suspended" status - an inactive
+school now blocks sign-in** (before, it only dropped out of scheduled jobs
+and the figures, and its people kept signing in); and the tenant view is **a
+new Tenants screen**, not columns on the Schools list.
+
+- **An inactive school is shut.** Everybody whose account belongs to it -
+  staff, bus crew, families - is refused with 403 `SCHOOL_INACTIVE` ("Your
+  school's account is switched off. Contact School365AI.") at every sign-in
+  (email, crew passcode and phone set-up, Family passcode and set-up), checked
+  only after the password or passcode is right. A token held by such an
+  account answers 401 on every request (`SanctumTokenAuthentication`).
+  Super Admin and agents have no school and are never stopped
+  (`tenancy.school_is_off` / `assert_school_on`).
+- **Switching off ends sessions at once**: `tokens.revoke_schools` deletes
+  every session of the school's accounts. Both paths do it - the existing
+  per-school Deactivate (`PATCH /schools/{id}/deactivate`) and the new tenant
+  switch.
+- `GET /api/v1/tenants` (Super Admin only; paginated; `search` on name,
+  address, city; `status`; `category`; `setup` = ready / in_progress /
+  failed, the same rule as `provisioning.overall`, in SQL). One row per
+  standalone school or group parent; branches are counted into their group
+  and never listed: `subdomain`, `portal_url`, `status`, category and trial
+  days left, `setup`, `branches`, `students` (on roll), `staff` (active),
+  `last_sign_in_at` (from the sign-in audit, branches included),
+  `database` ("shared" until T5), `created_at`. Figures only - no school
+  record leaves the school. A fixed handful of queries per page.
+- `POST /api/v1/tenants/{id}/deactivate` and `/activate` `{reason?}` (500
+  characters): the school **and every branch** in one save; audited once as
+  `school.deactivated` / `school.activated` with the reason, the branch ids
+  and `sessions_ended`. 409 `TENANT_STATUS_UNCHANGED` when it is already so,
+  409 `NOT_A_TENANT` for a branch (it goes with its group). Every other role
+  403.
+- Last backup: not shown per school. Until T5 every school is in the one
+  shared database and is backed up with it; the row says "Shared database".
+  Per-school backups come with T5.
+- Flutter: **Tenants** under Schools (Super Admin): Status (All / On /
+  Switched off) and Set-up filters, search, the figures, the school name
+  opening its page, and Switch off / Switch on with a confirmation that says
+  who is signed out and an optional reason.
+- Tests: `test_tenants_api.py` (27: every sign-in path refused, sessions
+  ended, other schools untouched, Super Admin unaffected, list rows, figures,
+  set-up filter, cascade to branches, audit, 409s, every role 403); Flutter
+  `tenants_screen_test.dart` (9).
+- Checked live 2026-12-23: Riverbend switched off from the screen, its signed-in
+  admin's next request was 401, sign-in showed the message, switched back on,
+  sign-in worked.
+- Care before deploying: any school that is inactive on the live site today
+  loses access when this goes live - check the list first.
+

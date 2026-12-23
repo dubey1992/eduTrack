@@ -90,6 +90,12 @@ class SanctumTokenAuthentication(BaseAuthentication):
         if user.status != UserStatus.ACTIVE:
             return None
 
+        # The same for everybody at a school that has been switched off
+        # (docs/multi-tenant.md, T4). Switching it off ends the sessions too;
+        # this catches anything that slipped past.
+        if tenancy.school_is_off(user):
+            return None
+
         # A parent's or student's session reaches the Family app's own API and
         # nothing else - no staff screen, report or list, whatever that view's
         # own checks would say (docs/parent-student-app.md, F0). One rule

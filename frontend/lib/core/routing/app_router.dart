@@ -101,6 +101,7 @@ import '../../features/signups/application/signups_notifier.dart';
 import '../../features/signups/presentation/signup_screen.dart';
 import '../../features/signups/presentation/signup_verify_screen.dart';
 import '../../features/signups/presentation/signups_screen.dart';
+import '../../features/tenants/presentation/tenants_screen.dart';
 import '../widgets/splash_screen.dart';
 import 'app_nav.dart';
 
@@ -218,6 +219,7 @@ const appRoutePaths = {
   '/schools',
   '/early-access',
   '/signups',
+  '/tenants',
   '/signup',
   '/signup/verify',
   '/demo-requests',
@@ -392,6 +394,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/early-access', builder: (context, state) => const EarlyAccessScreen()),
           GoRoute(path: '/signups', builder: (context, state) => const SignupsScreen()),
+          GoRoute(path: '/tenants', builder: (context, state) => const TenantsScreen()),
           GoRoute(path: '/demo-requests', builder: (context, state) => const DemoRequestScreen()),
           GoRoute(path: '/payments', builder: (context, state) => const PaymentListScreen()),
           GoRoute(path: '/academic-years', builder: (context, state) => const AcademicYearListScreen()),

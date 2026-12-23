@@ -211,6 +211,16 @@ class AppNav {
         pageSubtitle: 'Onboard and manage schools on the platform',
       ),
       NavItem(
+        path: '/tenants',
+        label: 'Tenants',
+        icon: Icons.dns_outlined,
+        // One row per school address, with figures only, and switching a
+        // whole school off (docs/multi-tenant.md, T4).
+        allowedRoles: {UserRole.superAdmin},
+        pageTitle: 'Tenants',
+        pageSubtitle: 'Every school address: set-up, figures, and switching a school off',
+      ),
+      NavItem(
         path: '/payments',
         label: 'Payments',
         icon: Icons.payments_outlined,

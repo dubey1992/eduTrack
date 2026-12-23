@@ -28,7 +28,7 @@ from django.core.exceptions import DisallowedHost
 from django.http import JsonResponse
 
 from . import subdomains
-from .enums import UserRole
+from .enums import SchoolStatus, UserRole
 
 HEADER = "HTTP_X_SCHOOL_SUBDOMAIN"
 NOT_FOUND = "SCHOOL_NOT_FOUND"
@@ -120,6 +120,22 @@ def assert_belongs(user, tenant) -> None:
     from .errors import WrongSchoolAddress
 
     raise WrongSchoolAddress(home_of(user))
+
+
+def school_is_off(user) -> bool:
+    """The account's school is switched off (docs/multi-tenant.md, T4).
+    Super Admin and agents have no school, so this never stops them."""
+    school = getattr(user, "school", None)
+    return school is not None and school.status != SchoolStatus.ACTIVE
+
+
+def assert_school_on(user) -> None:
+    """Refuses everybody at a switched-off school. Call only once the
+    credentials are known to be right, like assert_belongs."""
+    if school_is_off(user):
+        from .errors import SchoolInactive
+
+        raise SchoolInactive()
 
 
 class TenantMiddleware:

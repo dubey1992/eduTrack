@@ -130,6 +130,12 @@ class SchoolPolicy:
         return actor.role == UserRole.SUPER_ADMIN
 
     @staticmethod
+    def tenants(actor: User) -> bool:
+        """The Tenants list and switching a whole address off or on
+        (docs/multi-tenant.md, T4): the platform's alone."""
+        return actor.role == UserRole.SUPER_ADMIN
+
+    @staticmethod
     def provisioning(actor: User, school=None) -> bool:
         """A school's set-up steps (docs/multi-tenant.md, T3): the platform's
         business, not the school's - its admins never see them."""

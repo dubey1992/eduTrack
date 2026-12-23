@@ -240,6 +240,8 @@ class AuthService:
                 raise AccountInactive("This agent account is switched off. Contact School365AI.")
             raise AccountInactive()
 
+        tenancy.assert_school_on(user)
+
         if UserRole.is_crew(user.role):
             raise UsePasscodeSignIn()
 
@@ -715,11 +717,18 @@ class SchoolService:
     def set_status(school: School, status: str) -> School:
         before = audit.fields_of(school)
 
-        school.status = status
-        school.updated_at = timezone.now()
-        school.save(update_fields=["status", "updated_at"])
-        action = "school.activated" if status == SchoolStatus.ACTIVE else "school.deactivated"
-        audit.updated("schools", school, before, action=action)
+        with transaction.atomic():
+            school.status = status
+            school.updated_at = timezone.now()
+            school.save(update_fields=["status", "updated_at"])
+
+            # A switched-off school's people cannot sign in, so whoever is
+            # signed in now is signed out (docs/multi-tenant.md, T4).
+            if status != SchoolStatus.ACTIVE:
+                tokens.revoke_schools([school.id])
+
+            action = "school.activated" if status == SchoolStatus.ACTIVE else "school.deactivated"
+            audit.updated("schools", school, before, action=action)
 
         return school
 
@@ -7435,6 +7444,8 @@ class AttendantService:
         if not user.is_active():
             raise AccountInactive()
 
+        tenancy.assert_school_on(user)
+
         secret = attendants.new_device_secret()
         now = timezone.now()
         name = (device_name or tokens.describe_device(user_agent) or "A phone")[:120]
@@ -7484,6 +7495,7 @@ class AttendantService:
         if not user.is_active():
             raise AccountInactive()
 
+        tenancy.assert_school_on(user)
         tenancy.assert_belongs(user, tenant)
 
         now = timezone.now()

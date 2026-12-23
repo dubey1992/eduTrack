@@ -416,6 +416,7 @@ class FamilyAuthService:
         if not user.is_active():
             raise AccountInactive()
 
+        tenancy.assert_school_on(user)
         assert_family_app_on(user.school_id)
 
         secret = family.new_device_secret()
@@ -465,6 +466,7 @@ class FamilyAuthService:
         if not user.is_active():
             raise AccountInactive()
 
+        tenancy.assert_school_on(user)
         assert_family_app_on(user.school_id)
         tenancy.assert_belongs(user, tenant)
 

@@ -3650,6 +3650,12 @@ class RejectSignupRequest(serializers.Serializer):
     reason = optional_text("reason", 500)
 
 
+class SwitchTenantRequest(serializers.Serializer):
+    """Switching a school address off or on (docs/multi-tenant.md, T4)."""
+
+    reason = optional_text("reason", 500)
+
+
 class StoreDemoRequest(serializers.Serializer):
     """The marketing page's demo form (decided 2026-10-29): who is asking,
     and the day and part of the day they would like."""

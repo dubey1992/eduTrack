@@ -1851,6 +1851,30 @@ def provisioning_resource(school) -> dict:
     }
 
 
+def tenant_resource(school, figures: dict) -> dict:
+    """One school address for the Super Admin's Tenants list
+    (docs/multi-tenant.md, T4): figures only, never the school's records."""
+    return {
+        "id": school.id,
+        "name": school.name,
+        "subdomain": school.subdomain,
+        "portal_url": subdomains.portal_url(school.subdomain),
+        "city": school.city,
+        "country": school.country,
+        "status": school.status,
+        **school_category(school),
+        "setup": figures["setup"],
+        "branches": figures["branches"],
+        "students": figures["students"],
+        "staff": figures["staff"],
+        "last_sign_in_at": timestamp(figures["last_sign_in_at"]),
+        # Until each school has a database of its own (T5) every school lives
+        # in the one shared database, and is backed up with it.
+        "database": "shared",
+        "created_at": timestamp(school.created_at),
+    }
+
+
 def signup_resource(signup) -> dict:
     """A website sign-up, for the Super Admin. Never the password or the
     link's digest."""
