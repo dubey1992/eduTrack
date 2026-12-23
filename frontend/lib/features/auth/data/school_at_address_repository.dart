@@ -37,6 +37,18 @@ class SchoolAtAddressRepository {
       throw failureFromDioException(e);
     }
   }
+
+  /// The school that uses [code], asked before the code is saved on a phone
+  /// (T7). Throws a Failure - SCHOOL_NOT_FOUND when no school uses it.
+  Future<SchoolAtAddress?> lookUp(String code) async {
+    try {
+      final response = await _dio.get('/tenant', options: Options(headers: {schoolSubdomainHeader: code}));
+      final school = (response.data as Map<String, dynamic>)['school'];
+      return school is Map<String, dynamic> ? SchoolAtAddress.fromJson(school) : null;
+    } on DioException catch (e) {
+      throw failureFromDioException(e);
+    }
+  }
 }
 
 final schoolAtAddressRepositoryProvider = Provider<SchoolAtAddressRepository>(

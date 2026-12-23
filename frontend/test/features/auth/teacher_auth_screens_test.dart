@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/features/my_inbox/data/my_inbox_repository.dart';
 import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/models/user_role.dart';
@@ -47,6 +48,8 @@ void main() {
   Widget app(FakeAuthRepository auth) {
     return ProviderScope(
       overrides: [
+        // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+        asksForSchoolCodeProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(auth),
         authTokenStorageProvider.overrideWithValue(storage),
         keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),

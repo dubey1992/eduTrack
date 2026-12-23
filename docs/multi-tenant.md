@@ -1,6 +1,6 @@
 # Multi-tenant: a subdomain and a database per school
 
-Status: **T1 + T2 + T3 + website sign-up built 2026-12-22, T4 built 2026-12-23** (not deployed); T5-T7 not started. Asked for 2026-12-22. D1-D4 decided
+Status: **T1 + T2 + T3 + website sign-up built 2026-12-22, T4 + T7 built 2026-12-23** (not deployed); T5 and T6 not started. Asked for 2026-12-22. D1-D4 decided
 2026-12-22 (below). **Target host changed 2026-12-22: production moves from
 cPanel to AWS**, which removes the cPanel blockers - see "On AWS".
 
@@ -128,7 +128,7 @@ host.
 Group Admin unchanged) - recommended - or one per branch (Group Admin needs
 cross-database reads)?
 
-**D5 - Phone apps.** School code typed once at first sign-in (recommended),
+**D5 - Phone apps.** *Decided 2026-12-23: school code typed once, in all three apps (Family included).* School code typed once at first sign-in (recommended),
 or sign-in at a central address that looks the email up in the registry?
 
 **D6 - Existing schools.** Moved to their own databases (needs D1 = a), or
@@ -365,4 +365,44 @@ new Tenants screen**, not columns on the Schools list.
   sign-in worked.
 - Care before deploying: any school that is inactive on the live site today
   loses access when this goes live - check the list first.
+
+## T7 as built (2026-12-23)
+
+Decided by the owner 2026-12-23: **D5 = a school code typed once**, in the
+Staff, Driver and **Family** apps (the Family app is still parked; nothing of
+it goes live until the owner says so).
+
+- The **school code** is the first part of the school's address
+  (`riverbend` for riverbend.school365ai.com). The person may type it any
+  way - capitals, the whole address, the whole link - and the app keeps only
+  the code (`normaliseSchoolCode`, the server's own 3-30 character rule).
+- `SchoolCodeGate` wraps every sign-in route: Staff `/login`, Driver
+  `/sign-in`, Family `/login`, and the office app's `/login` and
+  `/attendant-login` when it runs on a phone. On the web it does nothing:
+  the school comes from the address (T2).
+- No code saved: a **Which school?** screen. The code is checked with
+  `GET /tenant` and the `X-School-Subdomain` header before it is kept; a code
+  no school uses says "No school uses this code. Check it with your school
+  office."; no signal says so and can be tried again.
+- Code saved (secure storage, `school_code`): the sign-in opens as before,
+  under "School: <name>" and **Change school**. Signing out keeps the code.
+- Every call from the phone then carries the code in `X-School-Subdomain`
+  (`schoolSubdomainProvider`), so T2's checks apply to phones exactly as to a
+  school's address on the web.
+- On a phone the wrong-school refusal names the right code: "This account
+  belongs to another school. Tap "Change school" and enter the code x."
+- No server change: T2's header and `/tenant` already did what the phones
+  need.
+- **People already signed in are not asked** - their app keeps working
+  without a code until they next sign in. **For T5:** a request with a token
+  but no school code must still reach the right database. The server should
+  take the school from the token's account, not only from the header.
+- Tests: `school_code_gate_test.dart` (12: typing rules, ask / unknown / no
+  signal / kept / saved / change / web untouched, the header, the phone
+  wording). The router tests that are not about the code switch it off
+  (`asksForSchoolCodeProvider`).
+- Checked live 2026-12-23 on the Android emulator (Staff app, debug build):
+  asked for the school; an unknown code was refused; `riverbend-demo-school`
+  was kept; Meera signed in; after signing out the code was remembered;
+  changing to Greenfield and signing in as Meera named her own code.
 

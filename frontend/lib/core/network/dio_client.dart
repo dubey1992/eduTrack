@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
@@ -115,6 +116,9 @@ Failure failureFromDioException(DioException e) {
     if (failure.code == 'VALIDATION_ERROR' && firstFieldMessage != null) {
       return Failure(code: failure.code, message: firstFieldMessage, details: failure.details);
     }
+    if (failure.code == 'WRONG_SCHOOL_ADDRESS' && !kIsWeb) {
+      return Failure(code: failure.code, message: wrongSchoolOnPhone(failure.details), details: failure.details);
+    }
     return failure;
   }
 
@@ -151,4 +155,14 @@ String _messageForStatus(int? status) {
   if (status < 500) return 'The server could not accept that. Please try again.';
 
   return 'The server had a problem. Please try again in a moment.';
+}
+
+/// The wrong-school refusal said for a phone, which has no address to go to
+/// but a school code to change (docs/multi-tenant.md, T7).
+String wrongSchoolOnPhone(Map<String, dynamic> details) {
+  final url = details['portal_url'];
+  final code = url is String ? subdomainOfHost(Uri.tryParse(url)?.host ?? '') : null;
+  return code == null
+      ? 'This account is not for this school. Tap "Change school" and try again.'
+      : 'This account belongs to another school. Tap "Change school" and enter the code $code.';
 }

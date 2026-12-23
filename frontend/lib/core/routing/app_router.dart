@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/user_role.dart';
+import '../../features/auth/presentation/school_code_gate.dart';
 import '../../features/maps/presentation/map_cover.dart';
 import '../../features/setup_guide/presentation/setup_guide_screen.dart';
 import '../../features/academic_years/presentation/academic_year_list_screen.dart';
@@ -332,8 +333,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/pages/:slug',
         builder: (context, state) => SitePageScreen(slug: state.pathParameters['slug']!),
       ),
-      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(path: '/attendant-login', builder: (context, state) => const AttendantLoginScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const SchoolCodeGate(child: LoginScreen()),
+      ),
+      GoRoute(
+        path: '/attendant-login',
+        builder: (context, state) => const SchoolCodeGate(child: AttendantLoginScreen()),
+      ),
       // Outside the shell on purpose: an account still holding a temporary
       // password has no business reaching the sidebar behind it.
       GoRoute(path: '/change-password', builder: (context, state) => const ChangePasswordScreen()),

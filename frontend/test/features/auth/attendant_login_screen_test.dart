@@ -1,3 +1,4 @@
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/core/models/user_role.dart';
 import 'package:edutrack_app/core/network/dio_client.dart';
 import 'package:edutrack_app/core/routing/app_router.dart';
@@ -283,6 +284,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+            asksForSchoolCodeProvider.overrideWithValue(false),
             ...overrides(),
             myTripApiProvider.overrideWithValue(FakeMyTripApi()),
             locationSourceProvider.overrideWithValue(FakeLocationSource(access: LocationAccess.denied)),

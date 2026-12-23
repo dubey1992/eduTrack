@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/features/site_pages/data/site_page_repository.dart';
 import 'package:edutrack_app/features/site_pages/presentation/site_page_screen.dart';
 import 'package:edutrack_app/core/errors/failure.dart';
@@ -55,7 +56,13 @@ void main() {
     /// so a route added to the router and forgotten there would quietly 404.
     /// This walks the router's own configuration rather than trusting a list.
     test('names every route the router actually serves', () {
-      final container = ProviderContainer(overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      final container = ProviderContainer(
+        overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
       addTearDown(container.dispose);
 
       Iterable<String> pathsOf(List<RouteBase> routes) sync* {
@@ -100,6 +107,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+            asksForSchoolCodeProvider.overrideWithValue(false),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
             dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
           ],
@@ -129,6 +138,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+            asksForSchoolCodeProvider.overrideWithValue(false),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _superAdmin)),
             dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
             maintenanceProvider.overrideWith(_DownForMaintenance.new),
@@ -152,6 +163,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+            asksForSchoolCodeProvider.overrideWithValue(false),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _superAdmin)),
             dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
             maintenanceProvider.overrideWith(_DownForMaintenance.new),
@@ -176,6 +189,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+            asksForSchoolCodeProvider.overrideWithValue(false),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _superAdmin)),
             dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
           ],
@@ -208,6 +223,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(
             FakeAuthRepository(
               sessionOnRestore: const AuthenticatedUser(
@@ -243,7 +260,11 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())],
+        overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
         child: const EduTrackApp(),
       ),
     );
@@ -268,6 +289,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _teacher)),
           dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
         ],
@@ -290,6 +313,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _superAdmin)),
           // The dashboard fetches its figures on mount; without this the
           // screen sits on a spinner and pumpAndSettle never returns.
@@ -315,6 +340,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _teacher)),
           dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
         ],
@@ -333,6 +360,8 @@ void main() {
   testWidgets('a non-super-admin is redirected away from /users back to the dashboard', (tester) async {
     final container = ProviderContainer(
       overrides: [
+        // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+        asksForSchoolCodeProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: _teacher)),
         userRepositoryProvider.overrideWithValue(FakeUserRepository()),
         dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),
@@ -372,6 +401,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(fake),
           authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
         ],
@@ -415,6 +446,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(fake),
           authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
         ],
@@ -441,6 +474,8 @@ void main() {
     Future<void> open(WidgetTester tester, String path) async {
       final container = ProviderContainer(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
           sitePageRepositoryProvider.overrideWithValue(FakeSitePageRepository()),
@@ -497,6 +532,8 @@ void main() {
     final fake = FakeAuthRepository(sessionOnRestore: teacher, restoreGate: gate);
     final container = ProviderContainer(
       overrides: [
+        // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+        asksForSchoolCodeProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(fake),
         authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
         studentRepositoryProvider.overrideWithValue(FakeStudentRepository()),
@@ -531,6 +568,8 @@ void main() {
     }) async {
       final container = ProviderContainer(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository(sessionOnRestore: signedIn, restoreGate: gate)),
           authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
           dashboardRepositoryProvider.overrideWithValue(FakeDashboardRepository()),

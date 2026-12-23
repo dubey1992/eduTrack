@@ -1,3 +1,4 @@
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/core/network/dio_client.dart';
 import 'package:edutrack_app/features/auth/data/auth_repository.dart';
 import 'package:edutrack_app/main.dart';
@@ -13,6 +14,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The web app takes its school from its address; never asks for a code (T7).
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
         ],
@@ -29,6 +32,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The web app takes its school from its address; never asks for a code (T7).
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           authTokenStorageProvider.overrideWithValue(FakeAuthTokenStorage()),
         ],

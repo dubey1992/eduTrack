@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/features/family/data/models/family_account.dart';
 import 'package:edutrack_app/core/errors/failure.dart';
 import 'package:edutrack_app/core/routing/family_router.dart';
@@ -123,6 +124,8 @@ Future<(FakeFamilyRepository, FakeFamilyAuthRepository, List<Uri>)> pumpFamilyAp
 
   final container = ProviderContainer(
     overrides: [
+      // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+      asksForSchoolCodeProvider.overrideWithValue(false),
       familyRepositoryProvider.overrideWithValue(repository),
       familyAuthRepositoryProvider.overrideWithValue(session),
       if (onPdf != null) pdfHandOffProvider.overrideWithValue(onPdf),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/school_code_gate.dart';
 import '../../features/errors/presentation/maintenance_screen.dart';
 import '../../features/family/application/family_session_notifier.dart';
 import '../../features/family/presentation/family_push_registrar.dart';
@@ -85,7 +86,10 @@ final familyRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const FamilySplashScreen()),
-      GoRoute(path: '/login', builder: (context, state) => const FamilySignInScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const SchoolCodeGate(child: FamilySignInScreen()),
+      ),
       tab(FamilyPlace.home, const FamilyHomeScreen()),
       tab(FamilyPlace.attendance, const FamilyAttendanceScreen()),
       tab(FamilyPlace.bus, const FamilyBusScreen()),

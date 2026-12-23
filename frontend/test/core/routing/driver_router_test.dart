@@ -1,3 +1,4 @@
+import 'package:edutrack_app/core/network/school_address.dart';
 import 'package:edutrack_app/core/widgets/driver_mark.dart';
 import 'package:edutrack_app/core/models/user_role.dart';
 import 'package:edutrack_app/core/network/maintenance_notifier.dart';
@@ -39,6 +40,8 @@ void main() {
   Widget driverApp(FakeAuthRepository auth) {
     return ProviderScope(
       overrides: [
+        // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+        asksForSchoolCodeProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(auth),
         myTripApiProvider.overrideWithValue(FakeMyTripApi()),
         keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
@@ -70,7 +73,13 @@ void main() {
     }
 
     test('are the crew sign-in and the trip', () {
-      final container = ProviderContainer(overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      final container = ProviderContainer(
+        overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
       addTearDown(container.dispose);
 
       expect(
@@ -82,7 +91,13 @@ void main() {
     test('and not the homepage, the dashboard, or any screen of the school', () {
       // Hiding them would not be the same thing: an app named for the
       // driver should not contain a payroll screen at all.
-      final container = ProviderContainer(overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())]);
+      final container = ProviderContainer(
+        overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
       addTearDown(container.dispose);
 
       // '/profile' is not in this list: a crew member's own details are
@@ -278,6 +293,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The school code is asked on phones (T7); its own tests are school_code_gate_test.
+          asksForSchoolCodeProvider.overrideWithValue(false),
           authRepositoryProvider.overrideWithValue(
             FakeAuthRepository(sessionOnRestore: sessionUser(UserRole.busAttendant)),
           ),

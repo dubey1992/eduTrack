@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/school_code_gate.dart';
 import '../../features/fees/presentation/widgets/student_statement_view.dart';
 import '../../features/fees/presentation/accountant_fees_screen.dart';
 import '../../features/students/presentation/student_lookup_screen.dart';
@@ -134,7 +135,10 @@ final teacherRouterProvider = Provider<GoRouter>((ref) {
       // Signed out: what the app is, then the sign-in. Phone screens of the
       // app's own, not the portal's two-panel page.
       GoRoute(path: '/welcome', builder: (context, state) => const TeacherWelcomeScreen()),
-      GoRoute(path: '/login', builder: (context, state) => const TeacherSignInScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const SchoolCodeGate(child: TeacherSignInScreen()),
+      ),
       GoRoute(path: '/forgot-password', builder: (context, state) => const TeacherForgotPasswordScreen()),
       // Held here, as on the portal, until a temporary password is replaced.
       GoRoute(path: '/change-password', builder: (context, state) => const TeacherChangePasswordScreen()),

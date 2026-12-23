@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/school_code_gate.dart';
 import '../../features/auth/application/auth_notifier.dart';
 import '../../features/auth/presentation/attendant_login_screen.dart';
 import '../../features/auth/presentation/driver_landing_screen.dart';
@@ -78,7 +79,10 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/start', builder: (context, state) => const DriverLandingScreen()),
       // Without the "sign in with email instead" way out: this build has
       // no email sign-in to offer, so the link would go nowhere.
-      GoRoute(path: '/sign-in', builder: (context, state) => const AttendantLoginScreen(offersEmailSignIn: false)),
+      GoRoute(
+        path: '/sign-in',
+        builder: (context, state) => const SchoolCodeGate(child: AttendantLoginScreen(offersEmailSignIn: false)),
+      ),
       GoRoute(
         path: '/my-trip',
         builder: (context, state) => const CrewFrame(place: CrewPlace.trip, child: MyTripScreen()),
